@@ -267,10 +267,11 @@ VOXI aggregates daily part consumption across all serviced bays and generates an
 
 > *"Ustaad ji, aaj aapne ye parts use kiye — kal subah 8 baje dukaan pe bhijwa dein ₹XX saste mein?"*
 
-| Metric | Per Garage/Day | 1,000 Garages/Month |
-|--------|---------------|---------------------|
+| Metric | Per Garage/Day | 1,000 Garages/Month (30d) |
+|--------|---------------|---------------------------|
 | Avg. parts consumed | 8–12 | 240,000–360,000 |
-| Mechanic savings vs MRP | 10–15% | ₹3.6Cr–₹7.2Cr |
+| Parts GMV (VOXI delivery) | ₹800–₹1,200 | ₹2.4Cr–₹3.6Cr |
+| Mechanic savings vs MRP (10–15%) | ₹80–₹180 | ₹24L–₹54L |
 | **Voxi B2B margin (15%)** | ₹120–₹180 | **₹36L–₹54L** |
 
 ---
