@@ -65,8 +65,8 @@ VOXI resolves:  ✅ Steering Ball Race / Cone Set (SKU-STR-101) · ₹450
 ### Docker (Recommended — exactly what the evaluator runs)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/voxi.git
-cd voxi
+git clone https://github.com/5hehzaad/VOXI.git
+cd VOXI
 docker compose up
 ```
 
