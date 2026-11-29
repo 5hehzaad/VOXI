@@ -366,25 +366,43 @@ function extractNewBayInfo(normalised) {
     }
   }
 
-  const phoneMatch = normalised.match(/\b([6-9]\d{9})\b/);
+  const phoneMatch =
+    normalised.match(/\b(?:91[\s-]?)?([6-9]\d{9})\b/) ||
+    normalised.match(/\b([6-9](?:[\s-]?\d){9})\b/);
   if (phoneMatch) {
-    customerPhone = phoneMatch[1];
+    customerPhone = phoneMatch[1].replace(/[\s-]+/g, '');
   }
 
-  const nameMatch = normalised.match(/(?:customer|naam|name)\s+([a-z]+(?:\s+[a-z]+)?)/i);
-  if (nameMatch) {
-    customerName = nameMatch[1]
+  const stopWords = new Set([
+    'ka', 'ki', 'ke', 'hai', 'haii', 'he', 'h', 'is', 'number', 'no', 'phone',
+    'mobile', 'and', 'aur', 'unka', 'uunka', 'uska',
+  ]);
+  const explicitNameMatch = normalised.match(
+    /(?:naam+|namm+|nam+|name)\s*(?:hai+|he|is|h)?\s*[:\-]?\s*([a-z]{2,}(?:\s+[a-z]{2,})?)/i
+  );
+  const customerWordMatch = normalised.match(
+    /(?:customer|grahak)\s+(?:hai+|is)?\s*([a-z]{2,}(?:\s+[a-z]{2,})?)/i
+  );
+  for (const cand of [explicitNameMatch, customerWordMatch]) {
+    if (!cand) continue;
+    const words = cand[1]
       .split(/\s+/)
-      .filter((w) => !['number', 'no', 'phone', 'ka', 'ki'].includes(w))
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ');
+      .filter((w) => w.length >= 2 && !stopWords.has(w.toLowerCase()));
+    if (words.length > 0) {
+      customerName = words
+        .slice(0, 2)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+      break;
+    }
   }
 
-  const regMatch = normalised.match(/\b([a-z]{2}\s*\d{1,2}\s*[a-z]{1,3}\s*\d{1,4})\b/i);
+  const withoutPhones = normalised.replace(/\b[6-9]\d{9}\b/g, ' ');
+  const regMatch = withoutPhones.match(/\b([a-z]{2}\s*\d{1,2}\s*[a-z]{1,3}\s*\d{1,4})\b/i);
   if (regMatch) {
     registration = regMatch[1].toUpperCase().replace(/\s+/g, '-');
   } else {
-    const digitsMatch = normalised.match(/\b(\d{4})\b/) || normalised.match(/\b(\d{3})\b/);
+    const digitsMatch = withoutPhones.match(/\b(\d{4})\b/) || withoutPhones.match(/\b(\d{3})\b/);
     if (digitsMatch) registration = `MP-04-XX-${digitsMatch[1]}`;
   }
 

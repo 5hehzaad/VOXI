@@ -420,6 +420,46 @@ Parts Catalog: ${dictSnippet}`;
   }
 }
 
+const NAME_STOP_WORDS = new Set([
+  'ka', 'ki', 'ke', 'ko', 'se', 'hai', 'haii', 'he', 'h', 'ho', 'is',
+  'number', 'no', 'phone', 'mobile', 'mob', 'and', 'aur', 'unka', 'uunka',
+  'uska', 'iska', 'gadi', 'gaadi', 'bike', 'car', 'labour', 'labor', 'cost',
+]);
+
+function extractCustomerDetails(normalised) {
+  let customerPhone = '';
+  const phoneMatch =
+    normalised.match(/\b(?:91[\s-]?)?([6-9]\d{9})\b/) ||
+    normalised.match(/\b([6-9](?:[\s-]?\d){9})\b/);
+  if (phoneMatch) {
+    customerPhone = phoneMatch[1].replace(/[\s-]+/g, '');
+  }
+
+  let customerName = '';
+  const explicitNameMatch = normalised.match(
+    /(?:naam+|namm+|nam+|name)\s*(?:hai+|he|is|h)?\s*[:\-]?\s*([a-z]{2,}(?:\s+[a-z]{2,})?)/i
+  );
+  const customerWordMatch = normalised.match(
+    /(?:customer|grahak)\s+(?:hai+|is)?\s*([a-z]{2,}(?:\s+[a-z]{2,})?)/i
+  );
+
+  for (const candidateMatch of [explicitNameMatch, customerWordMatch]) {
+    if (!candidateMatch) continue;
+    const words = candidateMatch[1]
+      .split(/\s+/)
+      .filter((w) => w.length >= 2 && !NAME_STOP_WORDS.has(w.toLowerCase()));
+    if (words.length > 0) {
+      customerName = words
+        .slice(0, 2)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+      break;
+    }
+  }
+
+  return { customerName, customerPhone };
+}
+
 async function parseIntakeTranscript(transcript, plateNumber, groqApiKey) {
   const rawTranscript = String(transcript || '').trim();
   const normalised = transliterate(rawTranscript)
@@ -437,16 +477,7 @@ async function parseIntakeTranscript(transcript, plateNumber, groqApiKey) {
       : 'UNSCANNED-BAY';
 
   // Customer info extraction
-  const phoneMatch = normalised.match(/\b([6-9]\d{9})\b/);
-  const customerPhone = phoneMatch ? phoneMatch[1] : '';
-  const nameMatch = normalised.match(/(?:customer|naam|name)\s+([a-z]+(?:\s+[a-z]+)?)/i);
-  const customerName = nameMatch
-    ? nameMatch[1]
-        .split(/\s+/)
-        .filter((w) => !['number', 'phone', 'ka', 'ki'].includes(w))
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' ')
-    : '';
+  const { customerName, customerPhone } = extractCustomerDetails(normalised);
 
   const rawKey = (groqApiKey || process.env.GROQ_API_KEY || '').trim();
   const apiKey = rawKey && !rawKey.startsWith('your_') ? rawKey : null;
@@ -540,6 +571,7 @@ async function parseIntakeTranscript(transcript, plateNumber, groqApiKey) {
 module.exports = {
   normalizeIndianPlate,
   parseIntakeTranscript,
+  extractCustomerDetails,
   RTO_LOCATIONS,
   VEHICLE_CATALOG,
 };
