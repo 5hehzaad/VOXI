@@ -48,12 +48,13 @@ VOXI resolves:  ✅ Steering Ball Race / Cone Set (SKU-STR-101) · ₹450
 
 | Feature | Description |
 |---------|-------------|
-| 🎙️ **Hinglish Voice Commands** | Speak in Hindi/Hinglish slang → instant SKU resolution with 25 authentic mechanic terms |
-| ⚡ **Wispr Flow Integration** | Hold `Ctrl+Win`, dictate anywhere — 750ms smart debounce auto-submits, zero Enter key |
-| 🧠 **Hybrid NLP Engine** | Deterministic local engine (0-key, <10ms) + optional Groq LLaMA 3.3 cloud mode |
-| 🏭 **Live Workshop Grid** | Real-time service bay cards with status, parts, labour, and grand totals |
-| 📲 **WhatsApp UPI Billing** | One-tap bilingual bill with scannable UPI QR code + WhatsApp share |
-| 🔊 **Hindi Voice Readback** | TTS confirmation in natural Hindi after every resolved command |
+| 📸 **Smart Gate Intake** | Scan HSRP number plate (`getUserMedia` + `Tesseract.js` + 3 zero-webcam test plates) + speak bike/car model & problem → auto-filled editable job card |
+| 🎙️ **Hinglish Voice Commands** | Speak in Hindi/Hinglish slang → instant SKU resolution, labour cost extraction, bill opening (`OPEN_BILL`), & item removal |
+| ⚡ **Wispr Flow Integration** | Hold `Ctrl+Win`, dictate anywhere — smart burst detection auto-submits dictated sentences without interrupting manual typing |
+| 🧠 **Hybrid NLP Engine** | Deterministic local engine (0-key, <15ms) + optional Groq LLaMA 3.3 cloud mode |
+| 🏭 **Live Workshop Grid** | 2W & 4W service bay cards with reported problem strip, inline editing, custom labour, and `UPI`/`Cash` paid status |
+| 📲 **WhatsApp UPI Billing** | One-tap bilingual bill with scannable UPI QR code, Print/Save PDF receipt, and WhatsApp share |
+| 🔊 **Hindi Voice Readback** | TTS confirmation in natural Hindi after every resolved command or new gate intake |
 | 📦 **8 PM B2B Restock** | Aggregated daily parts consumption → automated WhatsApp restock prompt to mechanic |
 | 📊 **Unit Economics Simulator** | Slide from 10 → 10,000 garages to see projected GMV, savings & margin |
 | 📖 **Slang Dictionary** | Searchable database of 25 SKUs with all Hindi/phonetic aliases |
@@ -141,9 +142,10 @@ npm run dev      # Start both server + client dev mode
 ## 📂 Project Structure
 
 ```
-voxi/
+VOXI/
 ├── Dockerfile                  # Multi-stage node:20-alpine build
 ├── docker-compose.yml          # Single service, port 3000
+├── .dockerignore               # Excludes host node_modules, dist, db.json
 ├── package.json                # Root convenience scripts
 ├── .env.example                # Placeholder env vars (not required)
 ├── .gitignore                  # node_modules, .env, client/dist
@@ -161,8 +163,8 @@ voxi/
 │           ├── Navbar.jsx
 │           ├── NightVoiceConsole.jsx
 │           ├── AudioWaveform.jsx
+│           ├── SmartIntakeModal.jsx
 │           ├── BayCard.jsx
-│           ├── NewBayModal.jsx
 │           ├── WhatsAppBillModal.jsx
 │           ├── RestockDashboard.jsx
 │           └── SlangDictionaryView.jsx
@@ -173,7 +175,9 @@ voxi/
     ├── routes/
     │   └── api.js              # All REST endpoints
     ├── services/
-    │   └── slangEngine.js      # Hybrid NLP resolver
+    │   └── slangEngine.js      # Hybrid Hinglish Slang-to-SKU NLP resolver
+    ├── utils/
+    │   └── intakeParser.js     # Indian RTO plate normalizer + 2W/4W intake parser
     ├── store/
     │   └── db.js               # Persistent JSON DB with atomic R/W
     └── data/
@@ -189,10 +193,12 @@ voxi/
 |--------|----------|-------------|
 | `GET` | `/api/health` | Health check with AI mode status |
 | `GET` | `/api/bays` | All service bays with computed totals |
-| `POST` | `/api/bays` | Create a new vehicle service bay |
-| `PATCH` | `/api/bays/:id` | Update bay status, labour, items, or customer info |
+| `POST` | `/api/bays` | Create a new 2W/4W vehicle service bay |
+| `PATCH` | `/api/bays/:id` | Update bay status, problem, labour, items, payment (`UPI`/`Cash`), or customer info |
 | `DELETE` | `/api/bays/:id` | Delete a service bay |
-| `POST` | `/api/voice/resolve` | 🎙️ **Core** — Resolve Hinglish voice command to SKUs |
+| `POST` | `/api/voice/resolve` | 🎙️ **Core** — Resolve Hinglish voice command to SKUs, labour, or actions (`OPEN_BILL`, `CREATE_BAY`, `REMOVE_ITEM`) |
+| `POST` | `/api/intake/ocr-plate` | 📸 Normalize Indian RTO / BH-series plates (with optional Groq Vision OCR) |
+| `POST` | `/api/intake/parse` | 🧠 Extract plate, 2W/4W model, reported problem, spoken/symptom-inferred parts, & labour |
 | `GET` | `/api/restock-summary` | Aggregated daily parts usage + B2B economics |
 | `GET` | `/api/dictionary` | Full 25-SKU slang dictionary |
 | `POST` | `/api/reset` | Reset database to demo seed data |
@@ -299,6 +305,7 @@ VOXI aggregates daily part consumption across all serviced bays and generates an
 | **Database** | Persistent local JSON (atomic read/write) |
 | **NLP Engine** | Custom deterministic Hinglish resolver |
 | **Cloud AI** | Groq LLaMA 3.3 70B (optional) |
+| **OCR / Plate Scan** | Tesseract.js (client, 4s timeout) · Position-aware Indian RTO normalizer (`intakeParser.js`) |
 | **Voice Input** | Web Speech API (`hi-IN`) · Wispr Flow integration |
 | **Voice Output** | Web Speech Synthesis API (`hi-IN`) |
 | **Audio Viz** | AudioContext + AnalyserNode canvas |
