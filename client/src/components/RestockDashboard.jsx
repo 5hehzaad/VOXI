@@ -14,7 +14,7 @@ export default function RestockDashboard() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [approved, setApproved] = useState(false);
-  const [garageCount, setGarageCount] = useState(500);
+  const [garageCount, setGarageCount] = useState(1000);
 
   useEffect(() => {
     let active = true;
@@ -42,15 +42,15 @@ export default function RestockDashboard() {
   const mechanicSavings = summary?.mechanicSavings || 0;
   const voxiMargin = summary?.voxiMargin || 0;
 
-  // Use live depletion if parts exist, otherwise realistic single-garage daily baseline (₹2,450 GMV, ₹260 savings, ₹290 margin)
+  // Use live depletion if parts exist, otherwise realistic single-garage daily baseline (₹1,000 GMV, ₹120 savings, ₹150 margin @ 15%)
   const hasLiveDepletion = items.length > 0 && totalVoxiDeliver > 0;
-  const dailyGmvPerGarage = hasLiveDepletion ? totalVoxiDeliver : 2450;
-  const dailySavingsPerGarage = hasLiveDepletion ? mechanicSavings : 260;
-  const dailyMarginPerGarage = hasLiveDepletion ? voxiMargin : 290;
+  const dailyGmvPerGarage = hasLiveDepletion ? totalVoxiDeliver : 1000;
+  const dailySavingsPerGarage = hasLiveDepletion ? mechanicSavings : 120;
+  const dailyMarginPerGarage = hasLiveDepletion ? voxiMargin : 150;
 
-  const monthlyGmv = dailyGmvPerGarage * 26 * garageCount;
-  const monthlySavings = dailySavingsPerGarage * 26 * garageCount;
-  const monthlyMargin = dailyMarginPerGarage * 26 * garageCount;
+  const monthlyGmv = dailyGmvPerGarage * 30 * garageCount;
+  const monthlySavings = dailySavingsPerGarage * 30 * garageCount;
+  const monthlyMargin = dailyMarginPerGarage * 30 * garageCount;
 
   const promptText = hasLiveDepletion
     ? `Ustaad ji, aaj aapne ${totalQty} parts use kiye (MRP ₹${totalMRP.toLocaleString(
@@ -58,7 +58,7 @@ export default function RestockDashboard() {
       )}) — kal subah 8 baje dukaan pe bhijwa dein ₹${mechanicSavings.toLocaleString(
         'en-IN'
       )} saste mein (sirf ₹${totalVoxiDeliver.toLocaleString('en-IN')})?`
-    : `Ustaad ji, aaj aapne ye parts use kiye — kal subah 8 baje dukaan pe bhijwa dein ₹260 saste mein? (Add parts in Live Workshop to see live SKU aggregation!)`;
+    : `Ustaad ji, aaj aapne ye parts use kiye — kal subah 8 baje dukaan pe bhijwa dein ₹120 saste mein? (Add parts in Live Workshop to see live SKU aggregation!)`;
 
   const waUrl = `https://wa.me/?text=${encodeURIComponent(summary?.whatsappMessage || promptText)}`;
 
@@ -281,8 +281,8 @@ export default function RestockDashboard() {
             <h2 style={{ fontSize: 22, fontWeight: 800 }}>📊 Unit Economics Simulator</h2>
             <p style={{ fontSize: 13, color: '#8c8c80', marginTop: 4 }}>
               {hasLiveDepletion
-                ? `Extrapolating from today's live garage run-rate (₹${dailyGmvPerGarage.toLocaleString('en-IN')}/day × 26 working days)`
-                : 'Using standard 2W roadside workshop daily baseline (₹2,450/day × 26 working days)'}
+                ? `Extrapolating from today's live garage run-rate (₹${dailyGmvPerGarage.toLocaleString('en-IN')}/day × 30 days)`
+                : 'Using standard 2W roadside workshop daily baseline (₹1,000/day GMV, ₹120 savings, ₹150 VOXI margin × 30 days)'}
             </p>
           </div>
           <span
