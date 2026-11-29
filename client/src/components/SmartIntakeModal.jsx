@@ -864,7 +864,7 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
                 gap: 14,
                 marginBottom: 14,
               }}
@@ -892,15 +892,16 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
 
               <div>
                 <label style={{ fontSize: 12, fontWeight: 700, color: '#4a4a43', display: 'block', marginBottom: 4 }}>
-                  Vehicle Model & Type
+                  Vehicle Model &amp; Type
                 </label>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
                   <input
                     type="text"
                     value={draft.vehicleModel}
                     onChange={(e) => setDraft({ ...draft, vehicleModel: e.target.value })}
                     style={{
                       flex: 1,
+                      minWidth: 0,
                       padding: '10px 12px',
                       border: '1.5px solid #e4e4d0',
                       borderRadius: 10,
@@ -914,7 +915,7 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
                     type="button"
                     onClick={() => setDraft({ ...draft, vehicleType: '2W' })}
                     style={{
-                      padding: '8px 10px',
+                      padding: '9px 10px',
                       borderRadius: 10,
                       border: '1.5px solid #1a1a1a',
                       background: draft.vehicleType === '2W' ? '#121211' : '#ffffff',
@@ -922,6 +923,8 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
                       fontWeight: 700,
                       fontSize: 12,
                       cursor: 'pointer',
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     🏍️ 2W
@@ -930,7 +933,7 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
                     type="button"
                     onClick={() => setDraft({ ...draft, vehicleType: '4W' })}
                     style={{
-                      padding: '8px 10px',
+                      padding: '9px 10px',
                       borderRadius: 10,
                       border: '1.5px solid #1a1a1a',
                       background: draft.vehicleType === '4W' ? '#121211' : '#ffffff',
@@ -938,6 +941,8 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
                       fontWeight: 700,
                       fontSize: 12,
                       cursor: 'pointer',
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     🚗 4W

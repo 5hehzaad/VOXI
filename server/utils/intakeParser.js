@@ -73,8 +73,11 @@ function normalizeIndianPlate(rawText) {
     };
   }
 
-  // Strip 10-digit mobile numbers & common plate sticker noise ("IND", punctuation, spaces)
-  const withoutPhones = input.replace(/\b[6-9]\d{9}\b/g, ' ');
+  // Strip 10-digit mobile numbers, 2W/4W tags, & common plate sticker noise ("IND", punctuation, spaces)
+  const withoutPhones = input
+    .replace(/\b[6-9]\d{9}\b/g, ' ')
+    .replace(/\b([0-9]{4})[24]\s*W\b/gi, '$1 ')
+    .replace(/\b[24]\s*W\b/gi, ' ');
   const cleaned = withoutPhones
     .toUpperCase()
     .replace(/\bIND\b/g, '')
@@ -315,7 +318,15 @@ function extractSymptomsAndParts(normalised, transcript) {
   if (detectedLabels.length > 0) {
     reportedProblem = detectedLabels.join(' · ');
   } else if (transcript && transcript.trim()) {
-    reportedProblem = transcript.trim();
+    // Strip leading plate/vehicle tokens and trailing labour cost phrases for a clean complaint
+    let cleanedProblem = transcript
+      .trim()
+      .replace(/^(?:[A-Z]{2}\s*\d{1,2}\s*[A-Z]{1,2}\s*\d{3,5}(?:\s*[24]\s*W)?\s*)/i, '')
+      .replace(/(?:aur\s+)?(?:labour|labor|lebor|majduri|service\s*charge)(?:\s+(?:cost|charge|charges|fee|ka|ki|lagega|lagegi|hoga|hogi|hai|is|will\s*be|rs|rupees|rupaye|₹)){0,5}\s*[:\-₹]?\s*\d{2,5}/gi, '')
+      .replace(/(?:aur\s+)?\d{2,5}\s*(?:rs|rupees|rupaye|₹)?\s*(?:ka\s+)?(?:labour|labor|majduri)/gi, '')
+      .replace(/^[,.\s]+|[,.\s]+$/g, '')
+      .trim();
+    reportedProblem = cleanedProblem || transcript.trim();
   }
 
   return {

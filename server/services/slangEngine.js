@@ -168,12 +168,18 @@ function detectTargetBay(normalised, bays, activeBayId) {
 // ---------------------------------------------------------------------------
 // 5. LABOUR CHARGE PARSING
 // ---------------------------------------------------------------------------
-const LABOUR_REGEX =
-  /(?:labour|labor|lebor|majduri|majdoori|service\s*charge|लेबर|मजदूरी)\s*(\d+)/i;
+const LABOUR_FORWARD_REGEX =
+  /(?:labour|labor|lebor|majduri|majdoori|service\s*charge|लेबर|मजदूरी)(?:\s+(?:cost|charge|charges|fee|amount|ka|ki|ke|lagega|lagegi|lag\s*jayega|hoga|hogi|hai|is|will\s*be|approx|rs|rupees|rupaye|₹)){0,5}\s*[:\-₹]?\s*(\d{2,5})/i;
+const LABOUR_REVERSE_REGEX =
+  /(\d{2,5})\s*(?:rs|rupees|rupaye|₹)?\s*(?:ka|ki)?\s*(?:labour|labor|lebor|majduri|majdoori|service\s*charge|लेबर|मजदूरी)/i;
 
 function parseLabour(text) {
-  const m = text.match(LABOUR_REGEX);
-  return m ? parseInt(m[1], 10) : 0;
+  if (!text) return 0;
+  const fwd = text.match(LABOUR_FORWARD_REGEX);
+  if (fwd) return parseInt(fwd[1], 10);
+  const rev = text.match(LABOUR_REVERSE_REGEX);
+  if (rev) return parseInt(rev[1], 10);
+  return 0;
 }
 
 // ---------------------------------------------------------------------------
