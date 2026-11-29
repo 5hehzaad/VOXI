@@ -403,13 +403,13 @@ export default function BayCard({
           style={{
             borderTop: '1px solid #e4e4d0',
             paddingTop: 10,
-            marginBottom: 10,
-            minHeight: 48,
+            marginBottom: 12,
+            minHeight: 46,
           }}
         >
           {items.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: '#8c8c80', fontStyle: 'italic', padding: '8px 0' }}>
-              No parts logged yet — speak, click a chip, or quick-add below.
+            <div style={{ fontSize: 12.5, color: '#8c8c80', fontStyle: 'italic', padding: '6px 0' }}>
+              No parts logged yet — speak a Hinglish command above.
             </div>
           ) : (
             items.map((item, i) => (
@@ -472,38 +472,6 @@ export default function BayCard({
             ))
           )}
         </div>
-
-        {/* Quick Add Part Picker */}
-        {dictionary.length > 0 && (
-          <div style={{ marginBottom: 12 }} onClick={(e) => e.stopPropagation()}>
-            <select
-              value=""
-              onChange={(e) => {
-                if (!e.target.value) return;
-                onUpdate(bay.id, { addItem: { sku: e.target.value, qty: 1 } });
-              }}
-              style={{
-                width: '100%',
-                padding: '7px 12px',
-                borderRadius: 10,
-                border: '1px dashed #c9c9b8',
-                background: '#ffffeb',
-                color: '#4a4a43',
-                fontSize: 12,
-                fontWeight: 600,
-                fontFamily: 'inherit',
-                cursor: 'pointer',
-              }}
-            >
-              <option value="">+ Quick Add Part / Service...</option>
-              {dictionary.map((d) => (
-                <option key={d.sku} value={d.sku}>
-                  {d.slang?.[0]} → {d.oemName} (₹{d.mrp})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
       </div>
 
       <div>

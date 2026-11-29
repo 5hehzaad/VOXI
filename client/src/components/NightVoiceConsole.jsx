@@ -24,7 +24,6 @@ export default function NightVoiceConsole({
   const [pulseWave, setPulseWave] = useState(false);
 
   const inputRef = useRef(null);
-  const voiceBarRef = useRef(null);
   const debounceRef = useRef(null);
   const prevLengthRef = useRef(0);
   const recognitionRef = useRef(null);
@@ -224,8 +223,6 @@ export default function NightVoiceConsole({
     'Activa 3402 mein katori aur aage ka brake liner daal de, labour 250',
     'Splendor 1234 mein clutch tar, plug cap aur Castrol oil jod do',
     'Bullet 5678 mein piche ka chimta, shocker seal aur disc pad likh, labour 400',
-    'Activa 3402 mein tappet milana, o-ring aur link bush add kar',
-    'Nayi bike aayi hai Pulsar 150 number 8890 mein katori daal, labour 200',
     '3402 ka WhatsApp bill kholo',
   ];
 
@@ -235,17 +232,6 @@ export default function NightVoiceConsole({
 
   const rawActivePlate = activeBay ? (activeBay.registration || activeBay.regNumber || 'UNSCANNED-BAY') : 'NO-BAY';
   const cleanActivePlate = rawActivePlate.length > 16 ? `${rawActivePlate.slice(0, 16)}` : rawActivePlate;
-
-  const focusVoiceBar = () => {
-    if (voiceBarRef.current) {
-      voiceBarRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    if (inputMode === 'wispr' && inputRef.current) {
-      inputRef.current.focus();
-    } else if (inputMode === 'mic' && !isRecording) {
-      startMic();
-    }
-  };
 
   return (
     <section
@@ -328,231 +314,102 @@ export default function NightVoiceConsole({
           Hinglish street-mechanic slang → OEM SKUs, itemized GST-ready bills, and 8 PM B2B restock in under 15ms.
         </p>
 
-        {/* HERO "ZERO-THINKING" 2-CARD ACTION LAUNCHER */}
+        {/* HERO SINGLE PRIMARY LAUNCHER: Scan Number Plate + Voice Intake */}
         <div
+          role="button"
+          tabIndex={0}
+          onClick={onOpenSmartIntake}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpenSmartIntake()}
+          onMouseEnter={() => setHoveredCard('intake')}
+          onMouseLeave={() => setHoveredCard(null)}
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: 16,
-            marginBottom: 24,
+            cursor: 'pointer',
+            borderRadius: 22,
+            padding: '20px 24px',
+            marginBottom: 22,
+            border: '1.5px solid #f0d7ff',
+            background:
+              'radial-gradient(60% 110% at 12% 20%, rgba(240, 215, 255, 0.16), transparent 65%), radial-gradient(70% 90% at 90% 80%, rgba(3, 79, 70, 0.45), transparent 70%), rgba(255, 255, 255, 0.05)',
+            boxShadow:
+              hoveredCard === 'intake'
+                ? '0 14px 36px rgba(240, 215, 255, 0.18)'
+                : '0 6px 20px rgba(0, 0, 0, 0.25)',
+            transform: hoveredCard === 'intake' ? 'translateY(-3px)' : 'none',
+            transition: 'all 0.3s cubic-bezier(.16, 1, .3, 1)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 18,
+            flexWrap: 'wrap',
           }}
         >
-          {/* LEFT PRIMARY CARD: Scan Number Plate + Voice Intake */}
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={onOpenSmartIntake}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpenSmartIntake()}
-            onMouseEnter={() => setHoveredCard('intake')}
-            onMouseLeave={() => setHoveredCard(null)}
-            style={{
-              cursor: 'pointer',
-              borderRadius: 22,
-              padding: 22,
-              border: '1.5px solid #f0d7ff',
-              background:
-                'radial-gradient(80% 90% at 15% 15%, rgba(240, 215, 255, 0.16), transparent 65%), radial-gradient(70% 80% at 90% 90%, rgba(3, 79, 70, 0.45), transparent 70%), rgba(255, 255, 255, 0.05)',
-              boxShadow:
-                hoveredCard === 'intake'
-                  ? '0 14px 36px rgba(240, 215, 255, 0.18)'
-                  : '0 6px 20px rgba(0, 0, 0, 0.25)',
-              transform: hoveredCard === 'intake' ? 'translateY(-3px)' : 'none',
-              transition: 'all 0.3s cubic-bezier(.16, 1, .3, 1)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 14,
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 14 }}>
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 14,
-                    background: '#f0d7ff',
-                    color: '#1a1a1a',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                    <circle cx="12" cy="13" r="4" />
-                  </svg>
-                </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1, minWidth: 260 }}>
+            <div
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: 16,
+                background: '#f0d7ff',
+                color: '#1a1a1a',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </div>
 
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 21, fontWeight: 800, color: '#ffffeb', lineHeight: 1.2 }}>
+                  Scan Number Plate + Voice Intake
+                </span>
                 <span
                   style={{
                     background: 'rgba(240, 215, 255, 0.18)',
                     border: '1px solid rgba(240, 215, 255, 0.4)',
                     color: '#f0d7ff',
                     borderRadius: 999,
-                    padding: '4px 11px',
-                    fontSize: 11,
+                    padding: '3px 10px',
+                    fontSize: 10.5,
                     fontWeight: 800,
                     letterSpacing: '0.05em',
                   }}
                 >
-                  STEP 1 · NEW VEHICLE
+                  NEW VEHICLE INTAKE
                 </span>
               </div>
-
-              <div style={{ fontSize: 21, fontWeight: 800, color: '#ffffeb', lineHeight: 1.2, marginBottom: 4 }}>
-                Scan Number Plate + Voice Intake
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: '#f0d7ff', marginBottom: 6 }}>
+                नई गाड़ी आई? प्लेट की फोटो खींचें और बोलें — गाड़ी नंबर, मॉडल, प्रॉब्लम और पार्ट्स अपने आप भर जाएंगे
               </div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: '#f0d7ff', marginBottom: 12 }}>
-                नई गाड़ी आई? प्लेट की फोटो खींचें और बोलें
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#c9c9b8' }}>
+                📸 Snap Plate <span style={{ color: '#f0d7ff' }}>→</span> 🎙️ Speak Model &amp; Problem{' '}
+                <span style={{ color: '#f0d7ff' }}>→</span> ✅ Auto Job Card
               </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  flexWrap: 'wrap',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: '#c9c9b8',
-                  background: 'rgba(18, 18, 17, 0.45)',
-                  padding: '8px 12px',
-                  borderRadius: 12,
-                  border: '1px solid rgba(255,255,255,0.08)',
-                }}
-              >
-                <span>📸 Snap Plate</span>
-                <span style={{ color: '#f0d7ff' }}>→</span>
-                <span>🎙️ Speak Model &amp; Problem</span>
-                <span style={{ color: '#f0d7ff' }}>→</span>
-                <span>✅ Auto Job Card</span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <span
-                style={{
-                  display: 'inline-block',
-                  width: '100%',
-                  textAlign: 'center',
-                  background: '#f0d7ff',
-                  color: '#1a1a1a',
-                  borderRadius: 999,
-                  padding: '11px 18px',
-                  fontSize: 13.5,
-                  fontWeight: 800,
-                }}
-              >
-                Open Camera &amp; Voice Intake →
-              </span>
             </div>
           </div>
 
-          {/* RIGHT SECONDARY CARD: Speak Parts & Update Bill */}
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={focusVoiceBar}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && focusVoiceBar()}
-            onMouseEnter={() => setHoveredCard('parts')}
-            onMouseLeave={() => setHoveredCard(null)}
+          <span
             style={{
-              cursor: 'pointer',
-              borderRadius: 22,
-              padding: 22,
-              border: hoveredCard === 'parts'
-                ? '1.5px solid #6bd49f'
-                : '1.5px solid rgba(107, 212, 159, 0.45)',
-              background:
-                'radial-gradient(80% 90% at 85% 20%, rgba(52, 211, 153, 0.14), transparent 65%), rgba(3, 79, 70, 0.25)',
-              boxShadow:
-                hoveredCard === 'parts'
-                  ? '0 14px 34px rgba(107, 212, 159, 0.14)'
-                  : '0 6px 20px rgba(0, 0, 0, 0.2)',
-              transform: hoveredCard === 'parts' ? 'translateY(-3px)' : 'none',
-              transition: 'all 0.3s cubic-bezier(.16, 1, .3, 1)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 14,
+              background: '#f0d7ff',
+              color: '#1a1a1a',
+              borderRadius: 999,
+              padding: '12px 22px',
+              fontSize: 13.5,
+              fontWeight: 800,
+              whiteSpace: 'nowrap',
             }}
           >
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 14 }}>
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 14,
-                    background: '#6bd49f',
-                    color: '#1a1a1a',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                    <line x1="12" y1="19" x2="12" y2="23" />
-                    <line x1="8" y1="23" x2="16" y2="23" />
-                  </svg>
-                </div>
-
-                <span
-                  style={{
-                    background: 'rgba(107, 212, 159, 0.18)',
-                    border: '1px solid rgba(107, 212, 159, 0.4)',
-                    color: '#6bd49f',
-                    borderRadius: 999,
-                    padding: '4px 11px',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    fontFamily: 'monospace',
-                    letterSpacing: '0.04em',
-                  }}
-                >
-                  ACTIVE: {cleanActivePlate}
-                </span>
-              </div>
-
-              <div style={{ fontSize: 21, fontWeight: 800, color: '#ffffeb', lineHeight: 1.2, marginBottom: 4 }}>
-                Speak Parts &amp; Update Bill
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: '#6bd49f', marginBottom: 10 }}>
-                बोलकर पार्ट्स जोड़ें — हाथ गंदे हैं तो भी चलेगा
-              </div>
-
-              <div style={{ fontSize: 12.5, color: '#c9c9b8' }}>
-                Hold <strong style={{ color: '#ffffeb' }}>Ctrl+Win</strong> (Wispr Flow) or tap Web Mic below
-              </div>
-            </div>
-
-            <div>
-              <span
-                style={{
-                  display: 'inline-block',
-                  background: 'rgba(107, 212, 159, 0.16)',
-                  border: '1px solid rgba(107, 212, 159, 0.45)',
-                  color: '#6bd49f',
-                  borderRadius: 999,
-                  padding: '9px 18px',
-                  fontSize: 13,
-                  fontWeight: 800,
-                }}
-              >
-                Start Speaking Parts ↓
-              </span>
-            </div>
-          </div>
+            Open Camera &amp; Voice Intake →
+          </span>
         </div>
 
         {/* Mode Toggle Pills + Settings Row */}
         <div
-          ref={voiceBarRef}
           style={{
             display: 'flex',
             justifyContent: 'space-between',

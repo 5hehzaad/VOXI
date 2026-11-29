@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 export default function Navbar({
   activeView,
   setActiveView,
-  onNewBay,
   onOpenSmartIntake,
   onReset,
 }) {
@@ -128,7 +127,7 @@ export default function Navbar({
           })}
         </div>
 
-        {/* Right: Reset + Compact Scan Plate Shortcut + Cobalt New Bike Bay CTA */}
+        {/* Right: Reset + Single Primary Cobalt CTA (Scan Plate + Voice Intake) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
             onClick={onReset}
@@ -150,24 +149,6 @@ export default function Navbar({
 
           <button
             onClick={onOpenSmartIntake}
-            title="Quick shortcut to Scan Plate + Voice Intake"
-            style={{
-              background: '#f0d7ff',
-              color: '#1a1a1a',
-              border: '1.5px solid #1a1a1a',
-              borderRadius: 999,
-              padding: '8px 14px',
-              fontSize: 12.5,
-              fontWeight: 800,
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-            }}
-          >
-            📸 Scan Plate
-          </button>
-
-          <button
-            onClick={onNewBay}
             onMouseEnter={() => setCtaHover(true)}
             onMouseLeave={() => setCtaHover(false)}
             style={{
@@ -184,7 +165,7 @@ export default function Navbar({
               transform: ctaHover ? 'translateY(-1px)' : 'none',
             }}
           >
-            + New Bike Bay
+            📸 Scan Plate + Voice Intake
           </button>
         </div>
       </nav>

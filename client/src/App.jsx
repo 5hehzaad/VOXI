@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Navbar from './components/Navbar';
 import NightVoiceConsole from './components/NightVoiceConsole';
 import BayCard from './components/BayCard';
-import NewBayModal from './components/NewBayModal';
 import SmartIntakeModal from './components/SmartIntakeModal';
 import WhatsAppBillModal from './components/WhatsAppBillModal';
 import RestockDashboard from './components/RestockDashboard';
@@ -18,10 +17,8 @@ export default function App() {
   const [healthStatus, setHealthStatus] = useState(null);
   const [lastResolution, setLastResolution] = useState(null);
   const [isResolving, setIsResolving] = useState(false);
-  const [showNewBayModal, setShowNewBayModal] = useState(false);
   const [showSmartIntake, setShowSmartIntake] = useState(false);
   const [billModalBayId, setBillModalBayId] = useState(null);
-  const [showAuditLog, setShowAuditLog] = useState(false);
 
   const fetchHealth = useCallback(async () => {
     try {
@@ -214,10 +211,8 @@ export default function App() {
       <Navbar
         activeView={activeView}
         setActiveView={setActiveView}
-        onNewBay={() => setShowNewBayModal(true)}
         onOpenSmartIntake={() => setShowSmartIntake(true)}
         onReset={handleResetDemo}
-        healthStatus={healthStatus}
       />
 
       {activeView === 'workshop' && (
@@ -232,11 +227,11 @@ export default function App() {
           />
 
           <main style={{ maxWidth: 1240, margin: '0 auto', padding: '28px clamp(16px, 3vw, 32px) 24px' }}>
-            {/* KPI Summary Strip */}
+            {/* KPI Summary Strip — clean 4-column row */}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
                 gap: 14,
                 marginBottom: 28,
               }}
@@ -327,13 +322,13 @@ export default function App() {
           </main>
 
           {/* Editorial Angled Ticker / Ribbon Strip */}
-          <div className="voxi-ribbon-wrap">
+          <div className="voxi-ribbon-wrap" style={{ marginBottom: 40 }}>
             <div className="voxi-ribbon-dark">
               <span>⚡ WISPR FLOW READY</span>
               <span>•</span>
-              <span>25 STREET-SLANG SKUS</span>
+              <span>📸 HSRP PLATE SCANNER</span>
               <span>•</span>
-              <span>ZERO-KEY LOCAL ENGINE</span>
+              <span>25 STREET-SLANG SKUS</span>
               <span>•</span>
               <span>8 PM B2B RESTOCK</span>
               <span>•</span>
@@ -351,90 +346,12 @@ export default function App() {
               <span>TAPPET → VALVE CALIBRATION</span>
             </div>
           </div>
-
-          {/* Collapsible Voice Command Audit Log */}
-          <section style={{ maxWidth: 1240, margin: '0 auto', padding: '0 clamp(16px, 3vw, 32px) 56px' }}>
-            <div className="voxi-card" style={{ overflow: 'hidden' }}>
-              <button
-                onClick={() => setShowAuditLog(!showAuditLog)}
-                style={{
-                  width: '100%',
-                  background: '#f6f6e0',
-                  border: 'none',
-                  padding: '16px 22px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                  fontSize: 15,
-                  fontWeight: 800,
-                  color: '#1a1a1a',
-                }}
-              >
-                <span>📜 Recent Voice Command Audit Log ({voiceLogs.length})</span>
-                <span style={{ fontSize: 13, color: '#4a4a43' }}>
-                  {showAuditLog ? '▲ Collapse' : '▼ Expand'}
-                </span>
-              </button>
-
-              {showAuditLog && (
-                <div style={{ padding: 18 }}>
-                  {voiceLogs.length === 0 ? (
-                    <div style={{ fontSize: 13, color: '#8c8c80', textAlign: 'center', padding: 16 }}>
-                      No voice commands recorded yet. Click any stress-test chip above to see persisted server audit logs.
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      {voiceLogs.map((log, idx) => (
-                        <div
-                          key={log.id || idx}
-                          style={{
-                            padding: '12px 14px',
-                            background: '#ffffeb',
-                            border: '1px solid #e4e4d0',
-                            borderRadius: 12,
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            gap: 12,
-                            flexWrap: 'wrap',
-                          }}
-                        >
-                          <div>
-                            <div style={{ fontSize: 14, fontWeight: 700, color: '#1a1a1a' }}>
-                              “{log.transcript}”
-                            </div>
-                            <div style={{ fontSize: 12, color: '#4a4a43', marginTop: 4 }}>
-                              Intent: <strong>{log.intent}</strong> · Matched{' '}
-                              <strong>{(log.resolvedItems || []).length}</strong> SKU(s) · Labour ₹
-                              {log.labourCharge || 0}
-                            </div>
-                          </div>
-                          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                            <span className="pill pill-lav">{log.source}</span>
-                            <span className="pill pill-mint">{log.latencyMs}ms</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </section>
         </>
       )}
 
       {activeView === 'restock' && <RestockDashboard />}
 
       {activeView === 'dictionary' && <SlangDictionaryView onTestInConsole={handleTestInConsole} />}
-
-      <NewBayModal
-        isOpen={showNewBayModal}
-        onClose={() => setShowNewBayModal(false)}
-        onSubmit={handleNewBay}
-      />
 
       <SmartIntakeModal
         isOpen={showSmartIntake}
