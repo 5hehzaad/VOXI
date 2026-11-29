@@ -22,6 +22,13 @@ export default function BayCard({
 }) {
   const [editingLabour, setEditingLabour] = useState(false);
   const [labourInput, setLabourInput] = useState('');
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [detailDraft, setDetailDraft] = useState({
+    registration: '',
+    vehicle: '',
+    customerName: '',
+    reportedProblem: '',
+  });
 
   const statusColor = STATUS_COLORS[bay.status] || '#e4e4d0';
   const items = bay.items || [];
@@ -32,6 +39,7 @@ export default function BayCard({
   const bayNumber = String((bayIndex ?? 0) + 1).padStart(2, '0');
   const registration = bay.registration || bay.regNumber || 'N/A';
   const vehicle = bay.vehicle || bay.vehicleName || 'Two-Wheeler';
+  const vehicleType = bay.vehicleType === '4W' ? '4W' : '2W';
 
   const commitLabourEdit = () => {
     const parsed = Math.max(0, parseInt(labourInput, 10) || 0);
@@ -39,6 +47,30 @@ export default function BayCard({
     if (parsed !== labourCharge) {
       onUpdate(bay.id, { labourCharge: parsed });
     }
+  };
+
+  const openDetailsEdit = (e) => {
+    e.stopPropagation();
+    if (!editingDetails) {
+      setDetailDraft({
+        registration,
+        vehicle,
+        customerName: bay.customerName || '',
+        reportedProblem: bay.reportedProblem || '',
+      });
+    }
+    setEditingDetails(!editingDetails);
+  };
+
+  const saveDetailsEdit = async (e) => {
+    e.stopPropagation();
+    await onUpdate(bay.id, {
+      registration: detailDraft.registration.trim().toUpperCase(),
+      vehicle: detailDraft.vehicle.trim(),
+      customerName: detailDraft.customerName.trim(),
+      reportedProblem: detailDraft.reportedProblem.trim(),
+    });
+    setEditingDetails(false);
   };
 
   return (
@@ -59,7 +91,7 @@ export default function BayCard({
       }}
     >
       <div>
-        {/* Top row: Bay badge + Paid pill + Status + Delete */}
+        {/* Top row: Bay badge + Paid pill + Status + Edit + Delete */}
         <div
           style={{
             display: 'flex',
@@ -145,6 +177,24 @@ export default function BayCard({
             </select>
 
             <button
+              title="Edit Details"
+              onClick={openDetailsEdit}
+              style={{
+                background: editingDetails ? '#121211' : '#f6f6e0',
+                border: '1px solid #e4e4d0',
+                borderRadius: 999,
+                padding: '3px 8px',
+                color: editingDetails ? '#ffffeb' : '#4a4a43',
+                cursor: 'pointer',
+                fontSize: 11,
+                fontWeight: 700,
+                fontFamily: 'inherit',
+              }}
+            >
+              ✏️ Edit
+            </button>
+
+            <button
               title="Remove Bay"
               onClick={(e) => {
                 e.stopPropagation();
@@ -171,32 +221,182 @@ export default function BayCard({
           </div>
         </div>
 
-        {/* Registration plate */}
-        <div
-          style={{
-            display: 'inline-block',
-            background: '#121211',
-            color: '#ffffeb',
-            padding: '5px 12px',
-            borderRadius: 8,
-            fontWeight: 700,
-            fontSize: 13,
-            letterSpacing: '0.06em',
-            fontFamily: 'monospace',
-            marginBottom: 10,
-          }}
-        >
-          {registration}
-        </div>
+        {/* Inline Edit Form or Read View */}
+        {editingDetails ? (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#f6f6e0',
+              border: '1px solid #e4e4d0',
+              borderRadius: 14,
+              padding: 12,
+              marginBottom: 14,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <input
+              type="text"
+              value={detailDraft.registration}
+              onChange={(e) => setDetailDraft({ ...detailDraft, registration: e.target.value })}
+              placeholder="Registration (e.g. MP-04-CJ-8821)"
+              style={{
+                padding: '7px 10px',
+                borderRadius: 8,
+                border: '1px solid #e4e4d0',
+                fontFamily: 'monospace',
+                fontWeight: 700,
+                fontSize: 13,
+              }}
+            />
+            <input
+              type="text"
+              value={detailDraft.vehicle}
+              onChange={(e) => setDetailDraft({ ...detailDraft, vehicle: e.target.value })}
+              placeholder="Vehicle model"
+              style={{
+                padding: '7px 10px',
+                borderRadius: 8,
+                border: '1px solid #e4e4d0',
+                fontWeight: 700,
+                fontSize: 13,
+                fontFamily: 'inherit',
+              }}
+            />
+            <input
+              type="text"
+              value={detailDraft.customerName}
+              onChange={(e) => setDetailDraft({ ...detailDraft, customerName: e.target.value })}
+              placeholder="Customer name"
+              style={{
+                padding: '7px 10px',
+                borderRadius: 8,
+                border: '1px solid #e4e4d0',
+                fontSize: 13,
+                fontFamily: 'inherit',
+              }}
+            />
+            <textarea
+              rows={2}
+              value={detailDraft.reportedProblem}
+              onChange={(e) => setDetailDraft({ ...detailDraft, reportedProblem: e.target.value })}
+              placeholder="Reported problem / complaint..."
+              style={{
+                padding: '7px 10px',
+                borderRadius: 8,
+                border: '1px solid #e4e4d0',
+                fontSize: 12.5,
+                fontFamily: 'inherit',
+              }}
+            />
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                onClick={saveDetailsEdit}
+                style={{
+                  flex: 1,
+                  background: '#034f46',
+                  color: '#ffffeb',
+                  border: 'none',
+                  borderRadius: 8,
+                  padding: '7px 12px',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >
+                Save Changes
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEditingDetails(false);
+                }}
+                style={{
+                  background: '#ffffff',
+                  color: '#4a4a43',
+                  border: '1px solid #e4e4d0',
+                  borderRadius: 8,
+                  padding: '7px 12px',
+                  fontWeight: 600,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Registration plate + RTO */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  display: 'inline-block',
+                  background: '#121211',
+                  color: '#ffffeb',
+                  padding: '5px 12px',
+                  borderRadius: 8,
+                  fontWeight: 700,
+                  fontSize: 13,
+                  letterSpacing: '0.06em',
+                  fontFamily: 'monospace',
+                }}
+              >
+                {registration}
+              </div>
+              {bay.rtoLocation && (
+                <span style={{ fontSize: 11, fontWeight: 600, color: '#8c8c80' }}>
+                  📍 {bay.rtoLocation}
+                </span>
+              )}
+            </div>
 
-        {/* Vehicle & Customer */}
-        <div style={{ fontSize: 18, fontWeight: 800, color: '#1a1a1a', marginBottom: 2 }}>
-          {vehicle}
-        </div>
-        <div style={{ fontSize: 13, color: '#8c8c80', marginBottom: 14 }}>
-          {bay.customerName || 'Walk-in Customer'}
-          {bay.customerPhone ? ` · ${bay.customerPhone}` : ''}
-        </div>
+            {/* Vehicle & 2W/4W Badge */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 2 }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: '#1a1a1a' }}>{vehicle}</div>
+              <span
+                style={{
+                  background: vehicleType === '4W' ? '#f0d7ff' : '#f6f6e0',
+                  color: '#1a1a1a',
+                  border: '1px solid #e4e4d0',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                }}
+              >
+                {vehicleType === '4W' ? '🚗 4W' : '🏍️ 2W'}
+              </span>
+            </div>
+
+            {/* Customer */}
+            <div style={{ fontSize: 13, color: '#8c8c80', marginBottom: 10 }}>
+              {bay.customerName || 'Walk-in Customer'}
+              {bay.customerPhone ? ` · ${bay.customerPhone}` : ''}
+            </div>
+
+            {/* Reported Problem Strip */}
+            {bay.reportedProblem && (
+              <div
+                style={{
+                  background: '#fff7e6',
+                  border: '1px solid #ffa946',
+                  borderRadius: 10,
+                  padding: '7px 10px',
+                  fontSize: 12,
+                  color: '#1a1a1a',
+                  marginBottom: 12,
+                }}
+              >
+                <strong>🔧 Reported Problem:</strong> {bay.reportedProblem}
+              </div>
+            )}
+          </>
+        )}
 
         {/* Itemized Spare Parts */}
         <div
@@ -273,7 +473,7 @@ export default function BayCard({
           )}
         </div>
 
-        {/* Quick Add Part Picker (1-tap fallback alongside voice) */}
+        {/* Quick Add Part Picker */}
         {dictionary.length > 0 && (
           <div style={{ marginBottom: 12 }} onClick={(e) => e.stopPropagation()}>
             <select
@@ -307,7 +507,7 @@ export default function BayCard({
       </div>
 
       <div>
-        {/* Labour Controls (click pill to type exact ₹ amount, or use ±50) */}
+        {/* Labour Controls */}
         <div
           style={{
             display: 'flex',

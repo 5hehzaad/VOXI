@@ -1,0 +1,490 @@
+// ============================================================================
+// intakeParser.js — Indian RTO Plate Normalizer + Gate Intake NLP Extractor
+// Works 100% offline with optional Groq Cloud enhancement when API key exists.
+// ============================================================================
+
+const { dictionary } = require('../data/slangDictionary');
+const { transliterate, buildSlangIndex, matchSlang, parseLabour } = require('../services/slangEngine');
+
+const RTO_LOCATIONS = {
+  'MP-04': 'Bhopal, MP',
+  'MP-09': 'Indore, MP',
+  'MP-07': 'Gwalior, MP',
+  'MP-20': 'Jabalpur, MP',
+  'MH-12': 'Pune, MH',
+  'MH-01': 'Mumbai, MH',
+  'MH-02': 'Mumbai West, MH',
+  'MH-14': 'Pimpri-Chinchwad, MH',
+  'KA-01': 'Bengaluru, KA',
+  'KA-03': 'Bengaluru East, KA',
+  'KA-05': 'Bengaluru South, KA',
+  'DL-01': 'New Delhi',
+  'DL-03': 'South Delhi',
+  'UP-32': 'Lucknow, UP',
+  'UP-16': 'Noida, UP',
+  'RJ-14': 'Jaipur, RJ',
+  'GJ-01': 'Ahmedabad, GJ',
+  'TN-01': 'Chennai, TN',
+  'HR-26': 'Gurugram, HR',
+  'TS-09': 'Hyderabad, TS',
+};
+
+const STATE_NAMES = {
+  MP: 'Madhya Pradesh',
+  MH: 'Maharashtra',
+  KA: 'Karnataka',
+  DL: 'Delhi',
+  UP: 'Uttar Pradesh',
+  RJ: 'Rajasthan',
+  GJ: 'Gujarat',
+  TN: 'Tamil Nadu',
+  HR: 'Haryana',
+  TS: 'Telangana',
+  WB: 'West Bengal',
+  PB: 'Punjab',
+  BR: 'Bihar',
+};
+
+const TO_LETTER = { '0': 'O', '1': 'I', '5': 'S', '8': 'B', '2': 'Z', '6': 'G' };
+const TO_DIGIT = { O: '0', Q: '0', D: '0', I: '1', L: '1', S: '5', B: '8', Z: '2', G: '6' };
+
+function fixLetters(str) {
+  return str.replace(/[015826]/g, (ch) => TO_LETTER[ch] || ch);
+}
+
+function fixDigits(str) {
+  return str.replace(/[OQDILSBZG]/g, (ch) => TO_DIGIT[ch] || ch);
+}
+
+/**
+ * Normalizes messy OCR or spoken Indian RTO registration plates.
+ * Handles AA 00 AA 0000, AA 00 A 0000, and BH-series 00 BH 0000 AA.
+ */
+function normalizeIndianPlate(rawText) {
+  const input = String(rawText || '').trim();
+  if (!input) {
+    return {
+      plateNumber: '',
+      shortCode: '',
+      rtoLocation: '',
+      rawText: '',
+      isValid: false,
+      confidence: 0,
+    };
+  }
+
+  // Strip common plate sticker noise ("IND", punctuation, whitespace)
+  const cleaned = input
+    .toUpperCase()
+    .replace(/\bIND\b/g, '')
+    .replace(/[^A-Z0-9]/g, '');
+
+  // 1. Check BH-series: 2 digits + BH + 4 digits + 2 letters
+  const bhMatch = cleaned.match(/([A-Z0-9]{2})(B[H8])([A-Z0-9]{4})([A-Z0-9]{2})/);
+  if (bhMatch) {
+    const yr = fixDigits(bhMatch[1]);
+    const num = fixDigits(bhMatch[3]);
+    const ser = fixLetters(bhMatch[4]);
+    if (/^\d{2}$/.test(yr) && /^\d{4}$/.test(num) && /^[A-Z]{2}$/.test(ser)) {
+      const plateNumber = `${yr}-BH-${num}-${ser}`;
+      return {
+        plateNumber,
+        shortCode: num,
+        rtoLocation: 'Bharat Series (BH)',
+        rawText: input,
+        isValid: true,
+        confidence: 96,
+      };
+    }
+  }
+
+  // 2. Standard Indian RTO: AA 00 AA 0000 or AA 00 A 0000
+  const rtoRegex = /([A-Z0-9]{2})([A-Z0-9]{2})([A-Z0-9]{1,2})([A-Z0-9]{4})/;
+  const match = cleaned.match(rtoRegex);
+  if (match) {
+    const state = fixLetters(match[1]);
+    const district = fixDigits(match[2]);
+    const series = fixLetters(match[3]);
+    const number = fixDigits(match[4]);
+
+    if (/^[A-Z]{2}$/.test(state) && /^\d{2}$/.test(district) && /^[A-Z]{1,2}$/.test(series) && /^\d{4}$/.test(number)) {
+      const prefix = `${state}-${district}`;
+      const plateNumber = `${prefix}-${series}-${number}`;
+      const rtoLocation = RTO_LOCATIONS[prefix] || STATE_NAMES[state] || `${state} RTO`;
+      return {
+        plateNumber,
+        shortCode: number,
+        rtoLocation,
+        rawText: input,
+        isValid: true,
+        confidence: 98,
+      };
+    }
+  }
+
+  // 3. Fallback if only 4 digits were spoken/scanned
+  const digitsOnly = cleaned.match(/(\d{4})/);
+  if (digitsOnly) {
+    return {
+      plateNumber: input.toUpperCase(),
+      shortCode: digitsOnly[1],
+      rtoLocation: 'India RTO',
+      rawText: input,
+      isValid: false,
+      confidence: 72,
+    };
+  }
+
+  return {
+    plateNumber: input.toUpperCase(),
+    shortCode: '',
+    rtoLocation: '',
+    rawText: input,
+    isValid: false,
+    confidence: 50,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Expanded 30+ Indian 2W & 4W Vehicle Catalog
+// ---------------------------------------------------------------------------
+const VEHICLE_CATALOG = [
+  // Two-Wheelers (2W)
+  { name: 'Honda Activa 6G', type: '2W', aliases: ['activa 6g', 'activa 5g', 'activa 125', 'activa', 'scooty'] },
+  { name: 'Honda Shine', type: '2W', aliases: ['cb shine', 'sp 125', 'shine'] },
+  { name: 'Hero Splendor Plus', type: '2W', aliases: ['splendor plus', 'super splendor', 'splendor'] },
+  { name: 'Hero Passion Pro', type: '2W', aliases: ['passion pro', 'passion'] },
+  { name: 'Bajaj Pulsar 150', type: '2W', aliases: ['pulsar 150', 'pulsar 220', 'pulsar ns', 'pulsar'] },
+  { name: 'Bajaj Platina', type: '2W', aliases: ['platina 110', 'platina'] },
+  { name: 'TVS Jupiter', type: '2W', aliases: ['jupiter 125', 'jupiter'] },
+  { name: 'TVS Apache RTR', type: '2W', aliases: ['apache rtr', 'apache 160', 'apache'] },
+  { name: 'Royal Enfield Classic 350', type: '2W', aliases: ['classic 350', 'classic'] },
+  { name: 'Royal Enfield Bullet 350', type: '2W', aliases: ['bullet 350', 'bullet', 'royal enfield'] },
+  { name: 'Suzuki Access 125', type: '2W', aliases: ['access 125', 'access'] },
+  { name: 'Yamaha FZ', type: '2W', aliases: ['yamaha fz', 'fzs', 'fz'] },
+  { name: 'Ola S1 Pro', type: '2W', aliases: ['ola s1 pro', 'ola s1', 'ola scooter', 'ola'] },
+  { name: 'TVS NTorq 125', type: '2W', aliases: ['ntorq 125', 'ntorq'] },
+  { name: 'Honda Dio', type: '2W', aliases: ['honda dio', 'dio'] },
+  { name: 'Bajaj Avenger', type: '2W', aliases: ['avenger'] },
+
+  // Four-Wheelers (4W)
+  { name: 'Maruti Suzuki Dzire', type: '4W', aliases: ['swift dzire', 'dzire', 'desire'] },
+  { name: 'Maruti Suzuki Swift', type: '4W', aliases: ['maruti swift', 'swift'] },
+  { name: 'Maruti WagonR', type: '4W', aliases: ['wagon r', 'wagonr'] },
+  { name: 'Maruti Baleno', type: '4W', aliases: ['baleno'] },
+  { name: 'Maruti Alto', type: '4W', aliases: ['alto k10', 'alto 800', 'alto'] },
+  { name: 'Hyundai i20', type: '4W', aliases: ['hyundai i20', 'i20', 'i10', 'grand i10'] },
+  { name: 'Hyundai Creta', type: '4W', aliases: ['creta'] },
+  { name: 'Tata Nexon', type: '4W', aliases: ['nexon'] },
+  { name: 'Tata Punch', type: '4W', aliases: ['tata punch', 'punch'] },
+  { name: 'Mahindra Scorpio', type: '4W', aliases: ['scorpio n', 'scorpio'] },
+  { name: 'Mahindra Bolero', type: '4W', aliases: ['bolero'] },
+  { name: 'Honda City', type: '4W', aliases: ['honda city'] },
+  { name: 'Toyota Innova', type: '4W', aliases: ['innova crysta', 'innova'] },
+  { name: 'Kia Seltos', type: '4W', aliases: ['seltos'] },
+];
+
+function detectVehicle(normalised) {
+  for (const entry of VEHICLE_CATALOG) {
+    for (const alias of entry.aliases) {
+      const re = new RegExp(`\\b${alias.replace(/\s+/g, '\\s+')}\\b`, 'i');
+      if (re.test(normalised)) {
+        return { vehicleModel: entry.name, vehicleType: entry.type, confidence: 96 };
+      }
+    }
+  }
+  if (/\b(car|gaadi|four wheeler|4w|sedan|suv)\b/i.test(normalised)) {
+    return { vehicleModel: 'Four-Wheeler Car', vehicleType: '4W', confidence: 72 };
+  }
+  return { vehicleModel: 'Two-Wheeler', vehicleType: '2W', confidence: 65 };
+}
+
+// ---------------------------------------------------------------------------
+// Symptom Rules → Reported Problem + Inferred OEM Parts
+// ---------------------------------------------------------------------------
+const SYMPTOM_RULES = [
+  {
+    patterns: ['brake kam', 'brake nahi', 'brake loose', 'brake awaaz', 'brake tight', 'brake lag'],
+    label: 'Brake weakness / noise',
+    sku: 'SKU-BRK-204',
+  },
+  {
+    patterns: ['handle jam', 'handle jaam', 'handle tight', 'steering', 'wobble', 'babbling'],
+    label: 'Handle jammed / steering play',
+    sku: 'SKU-STR-101',
+  },
+  {
+    patterns: ['clutch hard', 'clutch slip', 'pickup kam', 'pickup drop', 'pick up', 'mileage kam'],
+    label: 'Clutch hard / pickup drop',
+    sku: 'SKU-TRN-605',
+  },
+  {
+    patterns: ['shocker leak', 'fork leak', 'shocker oil', 'shocker awaaz', 'suspension'],
+    label: 'Shocker / fork oil leak',
+    sku: 'SKU-SUS-308',
+  },
+  {
+    patterns: ['chain dhili', 'chain dheeli', 'chain loose', 'chain awaaz'],
+    label: 'Chain slack / sprocket noise',
+    sku: 'SKU-TRN-601',
+  },
+  {
+    patterns: ['start nahi', 'starting', 'self nahi', 'battery down', 'current nahi'],
+    label: 'Starting / ignition issue',
+    sku: 'SKU-IGN-901',
+  },
+  {
+    patterns: ['ac thanda nahi', 'ac cooling', 'ac nahi', 'ac kam'],
+    label: 'AC cooling issue',
+    sku: null,
+  },
+  {
+    patterns: ['engine se awaaz', 'engine awaaz', 'engine noise', 'vibration', 'vibrat'],
+    label: 'Engine noise / vibration',
+    sku: 'SKU-LUB-501',
+  },
+  {
+    patterns: ['oil leak', 'tel leak', 'chamber leak', 'packing leak'],
+    label: 'Engine oil leak',
+    sku: 'SKU-ENG-402',
+  },
+  {
+    patterns: ['puncture', 'tyre', 'hawa kam'],
+    label: 'Tyre / puncture check',
+    sku: null,
+  },
+];
+
+function extractSymptomsAndParts(normalised, transcript) {
+  const detectedLabels = [];
+  const inferredSkus = new Set();
+
+  for (const rule of SYMPTOM_RULES) {
+    if (rule.patterns.some((p) => normalised.includes(p))) {
+      detectedLabels.push(rule.label);
+      if (rule.sku) inferredSkus.add(rule.sku);
+    }
+  }
+
+  // Spoken parts from existing slang engine
+  const slangIndex = buildSlangIndex(dictionary);
+  const spokenMatches = matchSlang(normalised, slangIndex);
+  const explicitLabour = parseLabour(normalised);
+
+  const suggestedParts = [];
+  const seenSkus = new Set();
+
+  for (const item of spokenMatches) {
+    if (seenSkus.has(item.sku)) continue;
+    seenSkus.add(item.sku);
+    suggestedParts.push({
+      sku: item.sku,
+      oemName: item.oemName,
+      slangUsed: item.slangUsed,
+      mrp: item.mrp,
+      qty: item.qty || 1,
+      defaultLabour: item.defaultLabour || 0,
+      matchSource: 'spoken_part',
+    });
+  }
+
+  for (const sku of inferredSkus) {
+    if (seenSkus.has(sku)) continue;
+    const dictItem = dictionary.find((d) => d.sku === sku);
+    if (!dictItem) continue;
+    seenSkus.add(sku);
+    suggestedParts.push({
+      sku: dictItem.sku,
+      oemName: dictItem.oemName,
+      slangUsed: dictItem.slang?.[0] || 'symptom',
+      mrp: dictItem.mrp,
+      qty: 1,
+      defaultLabour: dictItem.defaultLabour || 0,
+      matchSource: 'symptom_inferred',
+    });
+  }
+
+  const estimatedLabour =
+    explicitLabour > 0
+      ? explicitLabour
+      : suggestedParts.reduce((sum, p) => sum + (p.defaultLabour || 0) * (p.qty || 1), 0);
+
+  let reportedProblem = '';
+  if (detectedLabels.length > 0) {
+    reportedProblem = detectedLabels.join(' · ');
+  } else if (transcript && transcript.trim()) {
+    reportedProblem = transcript.trim();
+  }
+
+  return {
+    reportedProblem,
+    suggestedParts,
+    estimatedLabour,
+    problemConfidence: detectedLabels.length > 0 ? 94 : 78,
+  };
+}
+
+async function tryGroqIntakeParse(transcript, plateNumber, apiKey) {
+  if (!apiKey) return null;
+  const dictSnippet = JSON.stringify(
+    dictionary.map((d) => ({ sku: d.sku, oemName: d.oemName, mrp: d.mrp, slang: d.slang.slice(0, 3) }))
+  );
+  const systemPrompt = `Extract vehicle gate intake fields from a Hinglish mechanic transcript. Return strict JSON:
+{
+  "vehicleModel": string,
+  "vehicleType": "2W" | "4W",
+  "reportedProblem": string,
+  "customerName": string or null,
+  "customerPhone": string or null,
+  "spokenSkus": [{ "sku": string, "qty": number }],
+  "inferredSkus": [{ "sku": string, "qty": number }],
+  "estimatedLabour": number
+}
+Parts Catalog: ${dictSnippet}`;
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: `Plate: ${plateNumber || 'unknown'}\nTranscript: ${transcript}` },
+        ],
+        temperature: 0.1,
+        max_tokens: 700,
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const content = data.choices?.[0]?.message?.content;
+    return content ? JSON.parse(content) : null;
+  } catch (_err) {
+    return null;
+  }
+}
+
+async function parseIntakeTranscript(transcript, plateNumber, groqApiKey) {
+  const rawTranscript = String(transcript || '').trim();
+  const normalised = transliterate(rawTranscript)
+    .toLowerCase()
+    .replace(/[,\.!?।]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Plate: prefer scanned plateNumber, else try extracting from transcript
+  const plateCandidate = (plateNumber && plateNumber.trim()) || rawTranscript;
+  const plateInfo = normalizeIndianPlate(plateCandidate);
+
+  // Customer info extraction
+  const phoneMatch = normalised.match(/\b([6-9]\d{9})\b/);
+  const customerPhone = phoneMatch ? phoneMatch[1] : '';
+  const nameMatch = normalised.match(/(?:customer|naam|name)\s+([a-z]+(?:\s+[a-z]+)?)/i);
+  const customerName = nameMatch
+    ? nameMatch[1]
+        .split(/\s+/)
+        .filter((w) => !['number', 'phone', 'ka', 'ki'].includes(w))
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ')
+    : '';
+
+  const rawKey = (groqApiKey || process.env.GROQ_API_KEY || '').trim();
+  const apiKey = rawKey && !rawKey.startsWith('your_') ? rawKey : null;
+
+  let groqData = null;
+  let engineUsed = 'local_deterministic';
+  if (apiKey && rawTranscript) {
+    groqData = await tryGroqIntakeParse(rawTranscript, plateInfo.plateNumber, apiKey);
+    if (groqData) engineUsed = 'groq_llama_3_3';
+  }
+
+  const localVehicle = detectVehicle(normalised);
+  const localDetails = extractSymptomsAndParts(normalised, rawTranscript);
+
+  let vehicleModel = localVehicle.vehicleModel;
+  let vehicleType = localVehicle.vehicleType;
+  let reportedProblem = localDetails.reportedProblem;
+  let suggestedParts = localDetails.suggestedParts;
+  let estimatedLabour = localDetails.estimatedLabour;
+  let finalCustomerName = customerName;
+  let finalCustomerPhone = customerPhone;
+
+  if (groqData) {
+    if (groqData.vehicleModel) vehicleModel = groqData.vehicleModel;
+    if (groqData.vehicleType === '2W' || groqData.vehicleType === '4W') vehicleType = groqData.vehicleType;
+    if (groqData.reportedProblem) reportedProblem = groqData.reportedProblem;
+    if (groqData.customerName) finalCustomerName = groqData.customerName;
+    if (groqData.customerPhone) finalCustomerPhone = groqData.customerPhone;
+    if (typeof groqData.estimatedLabour === 'number' && groqData.estimatedLabour >= 0) {
+      estimatedLabour = groqData.estimatedLabour;
+    }
+    const merged = [];
+    const seen = new Set();
+    for (const s of groqData.spokenSkus || []) {
+      const d = dictionary.find((item) => item.sku === s.sku);
+      if (d && !seen.has(d.sku)) {
+        seen.add(d.sku);
+        merged.push({
+          sku: d.sku,
+          oemName: d.oemName,
+          slangUsed: d.slang?.[0] || 'spoken',
+          mrp: d.mrp,
+          qty: Math.max(1, Number(s.qty) || 1),
+          defaultLabour: d.defaultLabour || 0,
+          matchSource: 'spoken_part',
+        });
+      }
+    }
+    for (const s of groqData.inferredSkus || []) {
+      const d = dictionary.find((item) => item.sku === s.sku);
+      if (d && !seen.has(d.sku)) {
+        seen.add(d.sku);
+        merged.push({
+          sku: d.sku,
+          oemName: d.oemName,
+          slangUsed: d.slang?.[0] || 'symptom',
+          mrp: d.mrp,
+          qty: Math.max(1, Number(s.qty) || 1),
+          defaultLabour: d.defaultLabour || 0,
+          matchSource: 'symptom_inferred',
+        });
+      }
+    }
+    if (merged.length > 0) suggestedParts = merged;
+  }
+
+  const plateDisplay = plateInfo.plateNumber || 'New Vehicle';
+  const hindiConfirmation = `${plateDisplay}, ${vehicleModel} ka intake taiyaar hai. ${suggestedParts.length} parts suggest hue hain.`;
+
+  return {
+    registrationNumber: plateInfo.plateNumber,
+    shortCode: plateInfo.shortCode,
+    rtoLocation: plateInfo.rtoLocation,
+    vehicleModel,
+    vehicleType,
+    reportedProblem,
+    customerName: finalCustomerName,
+    customerPhone: finalCustomerPhone,
+    suggestedParts,
+    estimatedLabour,
+    confidence: {
+      plate: plateInfo.confidence || 90,
+      model: localVehicle.confidence,
+      problem: localDetails.problemConfidence,
+    },
+    hindiConfirmation,
+    engineUsed,
+  };
+}
+
+module.exports = {
+  normalizeIndianPlate,
+  parseIntakeTranscript,
+  RTO_LOCATIONS,
+  VEHICLE_CATALOG,
+};

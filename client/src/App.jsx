@@ -3,6 +3,7 @@ import Navbar from './components/Navbar';
 import NightVoiceConsole from './components/NightVoiceConsole';
 import BayCard from './components/BayCard';
 import NewBayModal from './components/NewBayModal';
+import SmartIntakeModal from './components/SmartIntakeModal';
 import WhatsAppBillModal from './components/WhatsAppBillModal';
 import RestockDashboard from './components/RestockDashboard';
 import SlangDictionaryView from './components/SlangDictionaryView';
@@ -18,6 +19,7 @@ export default function App() {
   const [lastResolution, setLastResolution] = useState(null);
   const [isResolving, setIsResolving] = useState(false);
   const [showNewBayModal, setShowNewBayModal] = useState(false);
+  const [showSmartIntake, setShowSmartIntake] = useState(false);
   const [billModalBayId, setBillModalBayId] = useState(null);
   const [showAuditLog, setShowAuditLog] = useState(false);
 
@@ -213,6 +215,7 @@ export default function App() {
         activeView={activeView}
         setActiveView={setActiveView}
         onNewBay={() => setShowNewBayModal(true)}
+        onOpenSmartIntake={() => setShowSmartIntake(true)}
         onReset={handleResetDemo}
         healthStatus={healthStatus}
       />
@@ -221,6 +224,7 @@ export default function App() {
         <>
           <NightVoiceConsole
             onResolve={handleVoiceResolve}
+            onOpenSmartIntake={() => setShowSmartIntake(true)}
             lastResolution={lastResolution}
             activeBay={activeBay}
             healthStatus={healthStatus}
@@ -430,6 +434,13 @@ export default function App() {
         isOpen={showNewBayModal}
         onClose={() => setShowNewBayModal(false)}
         onSubmit={handleNewBay}
+      />
+
+      <SmartIntakeModal
+        isOpen={showSmartIntake}
+        onClose={() => setShowSmartIntake(false)}
+        dictionary={dictionary}
+        onCreateBay={handleNewBay}
       />
 
       <WhatsAppBillModal

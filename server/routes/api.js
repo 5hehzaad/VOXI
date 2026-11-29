@@ -3,6 +3,7 @@ const router = express.Router();
 const { readDB, writeDB, resetDB } = require('../store/db');
 const { resolveVoiceCommand } = require('../services/slangEngine');
 const { dictionary } = require('../data/slangDictionary');
+const { normalizeIndianPlate, parseIntakeTranscript } = require('../utils/intakeParser');
 
 // Helper: compute bay total
 function computeBayTotal(bay) {
@@ -41,23 +42,52 @@ router.get('/bays', (req, res) => {
 // 3. POST /api/bays
 router.post('/bays', (req, res) => {
   const db = readDB();
-  const { registration, vehicle, customerName, customerPhone } = req.body;
+  const {
+    registration,
+    registrationNumber,
+    vehicle,
+    vehicleModel,
+    vehicleType,
+    rtoLocation,
+    reportedProblem,
+    plateSnapshot,
+    customerName,
+    customerPhone,
+    items,
+    labourCharge,
+    status
+  } = req.body;
+
+  const cleanItems = Array.isArray(items)
+    ? items.map(it => ({
+        sku: it.sku || 'CUSTOM',
+        oemName: it.oemName,
+        slangUsed: it.slangUsed || 'intake',
+        mrp: Math.max(0, Number(it.mrp) || 0),
+        qty: Math.max(1, Number(it.qty) || 1)
+      }))
+    : [];
+
   const newBay = {
     id: 'bay-' + Date.now(),
-    registration: registration || '',
-    vehicle: vehicle || '',
-    customerName: customerName || '',
+    registration: registration || registrationNumber || '',
+    vehicle: vehicle || vehicleModel || '',
+    vehicleType: vehicleType === '4W' ? '4W' : '2W',
+    rtoLocation: rtoLocation || '',
+    reportedProblem: reportedProblem || '',
+    plateSnapshot: plateSnapshot || '',
+    customerName: customerName || 'Walk-in Customer',
     customerPhone: customerPhone || '',
-    status: 'Inspecting',
-    items: [],
-    labourCharge: 0,
+    status: status || (cleanItems.length > 0 ? 'In Progress' : 'Inspecting'),
+    items: cleanItems,
+    labourCharge: Math.max(0, Number(labourCharge) || 0),
     paid: false,
     paymentMethod: null,
     createdAt: new Date().toISOString()
   };
   db.bays.push(newBay);
   writeDB(db);
-  res.json({ ...newBay, total: 0 });
+  res.json({ ...newBay, total: computeBayTotal(newBay) });
 });
 
 // 4. PATCH /api/bays/:id
@@ -70,6 +100,10 @@ router.patch('/bays/:id', (req, res) => {
 
   const {
     status,
+    registration,
+    vehicle,
+    vehicleType,
+    reportedProblem,
     labourCharge,
     customerName,
     customerPhone,
@@ -81,6 +115,10 @@ router.patch('/bays/:id', (req, res) => {
   } = req.body;
 
   if (status !== undefined) bay.status = status;
+  if (registration !== undefined) bay.registration = registration;
+  if (vehicle !== undefined) bay.vehicle = vehicle;
+  if (vehicleType !== undefined) bay.vehicleType = vehicleType === '4W' ? '4W' : '2W';
+  if (reportedProblem !== undefined) bay.reportedProblem = reportedProblem;
   if (labourCharge !== undefined) bay.labourCharge = Math.max(0, Number(labourCharge) || 0);
   if (customerName !== undefined) bay.customerName = customerName;
   if (customerPhone !== undefined) bay.customerPhone = customerPhone;
@@ -352,7 +390,79 @@ router.get('/dictionary', (req, res) => {
   res.json(dictionary);
 });
 
-// 9. POST /api/reset
+// 9. POST /api/intake/ocr-plate
+router.post('/intake/ocr-plate', async (req, res) => {
+  const { imageBase64, rawOcrText } = req.body || {};
+  const rawKey = (req.headers['x-groq-api-key'] || process.env.GROQ_API_KEY || '').trim();
+  const apiKey = rawKey && !rawKey.startsWith('your_') ? rawKey : null;
+
+  let candidateText = rawOcrText || '';
+  let method = 'local_plate_normalizer';
+
+  if (apiKey && imageBase64 && typeof imageBase64 === 'string' && imageBase64.startsWith('data:image')) {
+    try {
+      const visionRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+          messages: [
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: 'Read only the Indian vehicle number plate characters from this image (e.g. MP04CJ8821). Reply with only the alphanumeric plate string.'
+                },
+                { type: 'image_url', image_url: { url: imageBase64 } }
+              ]
+            }
+          ],
+          temperature: 0,
+          max_tokens: 30
+        })
+      });
+      if (visionRes.ok) {
+        const visionData = await visionRes.json();
+        const extracted = visionData.choices?.[0]?.message?.content?.trim();
+        if (extracted) {
+          candidateText = extracted;
+          method = 'groq_vision_ocr';
+        }
+      }
+    } catch (_err) {
+      // Fall back cleanly to local plate normalizer
+    }
+  }
+
+  const normalized = normalizeIndianPlate(candidateText);
+  res.json({
+    ...normalized,
+    method
+  });
+});
+
+// 10. POST /api/intake/parse
+router.post('/intake/parse', async (req, res) => {
+  try {
+    const { plateNumber, transcript, source } = req.body || {};
+    const groqApiKey = req.headers['x-groq-api-key'] || undefined;
+    const parsed = await parseIntakeTranscript(transcript, plateNumber, groqApiKey);
+    res.json({
+      success: true,
+      source: source || 'intake',
+      ...parsed
+    });
+  } catch (err) {
+    console.error('Intake parse error:', err);
+    res.status(500).json({ error: 'Intake parsing failed', message: err.message });
+  }
+});
+
+// 11. POST /api/reset
 router.post('/reset', (req, res) => {
   resetDB();
   res.json({ success: true, message: 'Database reset to demo data' });

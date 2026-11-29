@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 
-export default function Navbar({ activeView, setActiveView, onNewBay, onReset, healthStatus }) {
+export default function Navbar({
+  activeView,
+  setActiveView,
+  onNewBay,
+  onOpenSmartIntake,
+  onReset,
+  healthStatus,
+}) {
   const [ctaHover, setCtaHover] = useState(false);
 
   const navTabs = [
@@ -164,6 +171,23 @@ export default function Navbar({ activeView, setActiveView, onNewBay, onReset, h
             }}
           >
             ↺ Reset
+          </button>
+
+          <button
+            onClick={onOpenSmartIntake}
+            style={{
+              background: '#f0d7ff',
+              color: '#1a1a1a',
+              border: '1.5px solid #1a1a1a',
+              borderRadius: 999,
+              padding: '8px 15px',
+              fontSize: 12.5,
+              fontWeight: 800,
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}
+          >
+            📸 Scan Plate + Voice Intake
           </button>
 
           <button

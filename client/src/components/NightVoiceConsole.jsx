@@ -3,6 +3,7 @@ import AudioWaveform from './AudioWaveform';
 
 export default function NightVoiceConsole({
   onResolve,
+  onOpenSmartIntake,
   lastResolution,
   activeBay,
   healthStatus,
@@ -266,21 +267,40 @@ export default function NightVoiceConsole({
             🎙️ VOXI Voice-to-SKU Garage Console
           </span>
 
-          {activeBay && (
-            <span
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              onClick={onOpenSmartIntake}
               style={{
-                background: 'rgba(52, 211, 153, 0.15)',
-                border: '1px solid rgba(52, 211, 153, 0.3)',
-                color: '#6bd49f',
+                background: '#f0d7ff',
+                color: '#121211',
+                border: 'none',
                 borderRadius: 999,
-                padding: '5px 14px',
+                padding: '6px 14px',
                 fontSize: 12,
-                fontWeight: 600,
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
               }}
             >
-              Active Fallback Bay: {activeBay.vehicle} ({activeBay.registration})
-            </span>
-          )}
+              📸 Scan Plate + Voice Intake
+            </button>
+
+            {activeBay && (
+              <span
+                style={{
+                  background: 'rgba(52, 211, 153, 0.15)',
+                  border: '1px solid rgba(52, 211, 153, 0.3)',
+                  color: '#6bd49f',
+                  borderRadius: 999,
+                  padding: '5px 14px',
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                Active Fallback Bay: {activeBay.vehicle} ({activeBay.registration})
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Editorial Headline */}
