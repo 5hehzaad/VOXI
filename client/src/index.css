@@ -1,0 +1,220 @@
+:root {
+  --cream: #ffffeb;
+  --cream2: #f6f6e0;
+  --stone: #e4e4d0;
+  --stone2: #ededdb;
+  --line: #e4e4d0;
+  --ink: #1a1a1a;
+  --ink2: #4a4a43;
+  --mute: #8c8c80;
+  --ghost: #c9c9b8;
+  --green: #034f46;
+  --night: #121211;
+  --lav: #f0d7ff;
+  --orange: #ffa946;
+  --pink: #ffbcf2;
+  --mint: #34d399;
+  --mint2: #6bd49f;
+  --coral: #ff6c4c;
+  --blue: #0041ca;
+  --blue2: #0033a3;
+  --sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --serif-it: "DM Serif Display", Georgia, serif;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--cream2);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--stone);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ghost);
+}
+
+.wf-night {
+  background:
+    radial-gradient(55% 60% at 78% 32%, #034f46bf, #0000 70%),
+    radial-gradient(35% 40% at 92% 75%, #f0d7ff1a, #0000 70%),
+    radial-gradient(40% 50% at 10% 10%, #034f4659, #0000 70%),
+    #121211;
+  color: var(--cream);
+  border-radius: 0 0 clamp(32px, 5vw, 72px) clamp(32px, 5vw, 72px);
+  position: relative;
+  overflow: hidden;
+}
+
+.voxi-card {
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  transition: transform 0.35s var(--ease), border-color 0.25s var(--ease), box-shadow 0.35s var(--ease);
+}
+
+.voxi-card:hover {
+  border-color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(18, 18, 17, 0.06);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pill-lav {
+  background: var(--lav);
+}
+
+.pill-orange {
+  background: var(--orange);
+}
+
+.pill-mint {
+  background: var(--mint2);
+}
+
+.pill-pink {
+  background: var(--pink);
+}
+
+.pill-coral {
+  background: var(--coral);
+  color: var(--cream);
+}
+
+.voxi-ribbon-wrap {
+  overflow: hidden;
+  padding: 18px 0;
+  margin: 36px 0 24px;
+}
+
+.voxi-ribbon-dark {
+  background: var(--night);
+  color: var(--cream);
+  transform: rotate(-1.1deg) scale(1.02);
+  padding: 10px 24px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  display: flex;
+  gap: 28px;
+  justify-content: center;
+}
+
+.voxi-ribbon-lav {
+  background: var(--lav);
+  color: var(--ink);
+  transform: rotate(0.7deg) scale(1.02);
+  padding: 8px 24px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  margin-top: -4px;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+}
+
+@keyframes pulse-target {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+    border-color: var(--green);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(240, 215, 255, 0.35);
+    border-color: var(--ink);
+  }
+  100% {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    border-color: var(--ink);
+  }
+}
+
+.bay-pulse {
+  animation: pulse-target 1.4s var(--ease);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 18, 17, 0.56);
+  backdrop-filter: blur(6px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeIn 0.2s ease;
+}
+
+.modal-card {
+  animation: slideUp 0.28s var(--ease);
+}
+
+@media (max-width: 768px) {
+  .voxi-ribbon-dark,
+  .voxi-ribbon-lav {
+    font-size: 11px;
+    gap: 14px;
+  }
+}

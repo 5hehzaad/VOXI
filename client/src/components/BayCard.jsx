@@ -1,0 +1,381 @@
+import React from 'react';
+
+const STATUS_COLORS = {
+  Inspecting: '#ffbcf2',
+  'In Progress': '#ffa946',
+  'Ready for Delivery': '#6bd49f',
+};
+
+const STATUSES = ['Inspecting', 'In Progress', 'Ready for Delivery'];
+
+export default function BayCard({
+  bay,
+  bayIndex,
+  isActive,
+  isHighlighted,
+  onSelect,
+  onUpdate,
+  onDelete,
+  onWhatsAppBill,
+  onSpeakTotal,
+}) {
+  const statusColor = STATUS_COLORS[bay.status] || '#e4e4d0';
+  const items = bay.items || [];
+  const labourCharge = bay.labourCharge || 0;
+  const grandTotal =
+    items.reduce((sum, item) => sum + (item.mrp || 0) * (item.qty || 1), 0) + labourCharge;
+
+  const bayNumber = String((bayIndex ?? 0) + 1).padStart(2, '0');
+  const registration = bay.registration || bay.regNumber || 'N/A';
+  const vehicle = bay.vehicle || bay.vehicleName || 'Two-Wheeler';
+
+  return (
+    <div
+      onClick={() => onSelect(bay.id)}
+      className={`voxi-card ${isHighlighted ? 'bay-pulse' : ''}`}
+      style={{
+        background: '#ffffff',
+        border: isActive ? '1.5px solid #1a1a1a' : '1.5px solid #e4e4d0',
+        borderRadius: 20,
+        padding: 22,
+        cursor: 'pointer',
+        transform: isActive ? 'translateY(-2px)' : 'none',
+        boxShadow: isActive ? '0 10px 26px rgba(18,18,17,0.08)' : 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+      }}
+    >
+      <div>
+        {/* Top row: Bay badge + Status + Delete */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                letterSpacing: '0.1em',
+                textTransform: 'uppercase',
+                color: '#8c8c80',
+              }}
+            >
+              BAY {bayNumber}
+            </span>
+            {isActive && (
+              <span
+                style={{
+                  background: '#121211',
+                  color: '#ffffeb',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                }}
+              >
+                SELECTED
+              </span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <select
+              value={bay.status || 'Inspecting'}
+              onChange={(e) => {
+                e.stopPropagation();
+                onUpdate(bay.id, { status: e.target.value });
+              }}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: statusColor,
+                color: '#1a1a1a',
+                borderRadius: 999,
+                padding: '4px 24px 4px 12px',
+                fontSize: 12,
+                fontWeight: 700,
+                border: 'none',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                appearance: 'none',
+                WebkitAppearance: 'none',
+                backgroundImage:
+                  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%231a1a1a'/%3E%3C/svg%3E\")",
+                backgroundRepeat: 'no-repeat',
+                backgroundPosition: 'right 9px center',
+              }}
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+
+            <button
+              title="Remove Bay"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(bay.id);
+              }}
+              style={{
+                background: '#f6f6e0',
+                border: '1px solid #e4e4d0',
+                borderRadius: '50%',
+                width: 24,
+                height: 24,
+                color: '#8c8c80',
+                cursor: 'pointer',
+                fontSize: 14,
+                fontWeight: 700,
+                lineHeight: 1,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        {/* Registration plate */}
+        <div
+          style={{
+            display: 'inline-block',
+            background: '#121211',
+            color: '#ffffeb',
+            padding: '5px 12px',
+            borderRadius: 8,
+            fontWeight: 700,
+            fontSize: 13,
+            letterSpacing: '0.06em',
+            fontFamily: 'monospace',
+            marginBottom: 10,
+          }}
+        >
+          {registration}
+        </div>
+
+        {/* Vehicle & Customer */}
+        <div style={{ fontSize: 18, fontWeight: 800, color: '#1a1a1a', marginBottom: 2 }}>
+          {vehicle}
+        </div>
+        <div style={{ fontSize: 13, color: '#8c8c80', marginBottom: 14 }}>
+          {bay.customerName || 'Walk-in Customer'}
+          {bay.customerPhone ? ` · ${bay.customerPhone}` : ''}
+        </div>
+
+        {/* Itemized Spare Parts */}
+        <div
+          style={{
+            borderTop: '1px solid #e4e4d0',
+            paddingTop: 10,
+            marginBottom: 12,
+            minHeight: 54,
+          }}
+        >
+          {items.length === 0 ? (
+            <div style={{ fontSize: 12.5, color: '#8c8c80', fontStyle: 'italic', padding: '10px 0' }}>
+              No parts logged yet — speak or click a Hinglish chip above.
+            </div>
+          ) : (
+            items.map((item, i) => (
+              <div
+                key={i}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '7px 0',
+                  borderBottom: i < items.length - 1 ? '1px solid #f6f6e0' : 'none',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
+                  <span style={{ fontWeight: 600, fontSize: 13.5, color: '#1a1a1a' }}>
+                    {item.oemName}
+                  </span>
+                  {item.slangUsed && (
+                    <span
+                      style={{
+                        background: '#f0d7ff',
+                        color: '#1a1a1a',
+                        fontSize: 11,
+                        borderRadius: 999,
+                        padding: '2px 8px',
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      via "{item.slangUsed}"
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: '#4a4a43' }}>
+                    ₹{item.mrp} × {item.qty || 1}
+                  </span>
+                  <button
+                    title="Remove item"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUpdate(bay.id, { removeItemIndex: i });
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#8c8c80',
+                      cursor: 'pointer',
+                      fontSize: 15,
+                      fontWeight: 700,
+                      padding: '0 4px',
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div>
+        {/* Labour Controls */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 0',
+            borderTop: '1px solid #e4e4d0',
+            marginBottom: 12,
+          }}
+        >
+          <span style={{ fontSize: 13.5, color: '#4a4a43', fontWeight: 600 }}>Labour Charge</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onUpdate(bay.id, { labourCharge: Math.max(0, labourCharge - 50) });
+              }}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                border: '1.5px solid #e4e4d0',
+                background: '#f6f6e0',
+                cursor: 'pointer',
+                fontSize: 16,
+                fontWeight: 700,
+                color: '#1a1a1a',
+              }}
+            >
+              −
+            </button>
+            <span
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                background: '#ffa946',
+                color: '#1a1a1a',
+                padding: '3px 10px',
+                borderRadius: 999,
+                minWidth: 56,
+                textAlign: 'center',
+              }}
+            >
+              ₹{labourCharge}
+            </span>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onUpdate(bay.id, { labourCharge: labourCharge + 50 });
+              }}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                border: '1.5px solid #e4e4d0',
+                background: '#f6f6e0',
+                cursor: 'pointer',
+                fontSize: 16,
+                fontWeight: 700,
+                color: '#1a1a1a',
+              }}
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        {/* Grand Total */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            justifyContent: 'space-between',
+            marginBottom: 16,
+          }}
+        >
+          <span style={{ fontSize: 14, fontWeight: 700, color: '#1a1a1a' }}>Grand Total</span>
+          <span style={{ fontSize: 26, fontWeight: 800, color: '#1a1a1a' }}>
+            ₹{grandTotal.toLocaleString('en-IN')}
+          </span>
+        </div>
+
+        {/* Action Buttons */}
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onWhatsAppBill(bay);
+            }}
+            style={{
+              background: '#121211',
+              color: '#ffffeb',
+              borderRadius: 12,
+              padding: '10px 14px',
+              border: 'none',
+              fontWeight: 700,
+              cursor: 'pointer',
+              fontSize: 13,
+              fontFamily: 'inherit',
+              flex: 1.2,
+            }}
+          >
+            📲 WhatsApp UPI Bill
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onSpeakTotal(bay);
+            }}
+            style={{
+              background: '#f6f6e0',
+              border: '1.5px solid #e4e4d0',
+              borderRadius: 12,
+              padding: '10px 12px',
+              fontWeight: 700,
+              color: '#1a1a1a',
+              cursor: 'pointer',
+              fontSize: 13,
+              fontFamily: 'inherit',
+              flex: 1,
+            }}
+          >
+            🔊 Speak Total
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
