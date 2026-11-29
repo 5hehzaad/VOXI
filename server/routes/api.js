@@ -135,10 +135,37 @@ router.post('/voice/resolve', async (req, res) => {
             targetBay.labourCharge = (targetBay.labourCharge || 0) + result.labourCharge;
           }
         }
-        if (targetBay.status === 'Inspecting' && (result.resolvedItems || []).length > 0) {
+        if (targetBay.status === 'Inspecting' && ((result.resolvedItems || []).length > 0 || result.labourCharge > 0)) {
           targetBay.status = 'In Progress';
         }
         result.grandTotal = computeBayTotal(targetBay);
+        if ((result.resolvedItems || []).length === 0 && result.labourCharge > 0) {
+          result.hindiConfirmation = `${targetBay.vehicle} mein labour ₹${targetBay.labourCharge} update hua. Total bill ₹${result.grandTotal}.`;
+        }
+      }
+    }
+
+    if (result.intent === 'REMOVE_ITEM') {
+      const targetBay = db.bays.find(b => b.id === result.targetBayId);
+      if (targetBay && Array.isArray(targetBay.items)) {
+        const skusToRemove = new Set((result.resolvedItems || []).map(i => i.sku));
+        const beforeCount = targetBay.items.length;
+        targetBay.items = targetBay.items.filter(item => !skusToRemove.has(item.sku));
+        const removedCount = beforeCount - targetBay.items.length;
+        result.grandTotal = computeBayTotal(targetBay);
+        result.hindiConfirmation = removedCount > 0
+          ? `${targetBay.vehicle} se ${removedCount} item hata diya gaya. Total bill ₹${result.grandTotal}.`
+          : `${targetBay.vehicle} mein yeh part nahi mila.`;
+      }
+    }
+
+    if (result.intent === 'OPEN_BILL') {
+      const targetBay = db.bays.find(b => b.id === result.targetBayId);
+      if (targetBay) {
+        const total = computeBayTotal(targetBay);
+        result.grandTotal = total;
+        result.openBill = true;
+        result.hindiConfirmation = `${targetBay.vehicle} (${targetBay.registration}) ka ₹${total} ka WhatsApp UPI bill khol diya hai.`;
       }
     }
 
@@ -152,20 +179,30 @@ router.post('/voice/resolve', async (req, res) => {
     }
 
     if (result.intent === 'CREATE_BAY' && result.newBayInfo) {
+      const initialItems = (result.resolvedItems || []).map(item => ({
+        sku: item.sku,
+        oemName: item.oemName,
+        slangUsed: item.slangUsed,
+        mrp: item.mrp,
+        qty: item.qty
+      }));
       const newBay = {
         id: 'bay-' + Date.now(),
         registration: result.newBayInfo.registration || 'MP-04-NEW',
         vehicle: result.newBayInfo.vehicle || 'Two-Wheeler',
         customerName: result.newBayInfo.customerName || 'Walk-in Customer',
         customerPhone: result.newBayInfo.customerPhone || '',
-        status: 'Inspecting',
-        items: [],
-        labourCharge: 0,
+        status: initialItems.length > 0 ? 'In Progress' : 'Inspecting',
+        items: initialItems,
+        labourCharge: result.labourCharge || 0,
         createdAt: new Date().toISOString()
       };
       db.bays.push(newBay);
       result.targetBayId = newBay.id;
-      result.hindiConfirmation = `${newBay.vehicle} (${newBay.registration}) ke liye nayi bay bana di gayi hai.`;
+      result.grandTotal = computeBayTotal(newBay);
+      result.hindiConfirmation = initialItems.length > 0
+        ? `${newBay.vehicle} (${newBay.registration}) ke liye nayi bay bani aur ${initialItems.length} part add hue. Total ₹${result.grandTotal}.`
+        : `${newBay.vehicle} (${newBay.registration}) ke liye nayi bay bana di gayi hai.`;
     }
 
     if (result.intent === 'MARK_READY') {

@@ -84,6 +84,12 @@ export default function App() {
           setHighlightedBayId(data.targetBayId);
           setTimeout(() => setHighlightedBayId(null), 1500);
         }
+        if (data.openBill && Array.isArray(data.bays)) {
+          const target = data.bays.find((b) => b.id === data.targetBayId);
+          if (target) {
+            setBillModalBay(target);
+          }
+        }
       } catch (err) {
         console.error('Voice resolve failed:', err);
       } finally {

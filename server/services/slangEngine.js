@@ -81,7 +81,14 @@ const INTENT_PATTERNS = {
   CREATE_BAY: [
     'nayi bike', 'naya vehicle', 'new bay', 'nayi gaadi',
     'naya bay', 'nayi gadi', 'new vehicle', 'new bike',
-    'nayi scooty', 'naya scooter',
+    'nayi scooty', 'naya scooter', 'bike add kar', 'gaadi add kar',
+  ],
+  OPEN_BILL: [
+    'bill banao', 'bill bana', 'bill dikhao', 'bill kholo',
+    'whatsapp bill', 'upi bill', 'qr dikhao', 'qr code', 'invoice banao',
+  ],
+  REMOVE_ITEM: [
+    'hata do', 'hata de', 'nikal do', 'nikal de', 'remove', 'delete', 'cancel',
   ],
   CHECK_TOTAL: [
     'total kitna', 'kitna hua', 'bill kitna', 'total bata',
@@ -336,23 +343,46 @@ Rules:
 function extractNewBayInfo(normalised) {
   let vehicle = null;
   let registration = null;
+  let customerName = null;
+  let customerPhone = null;
 
   for (const model of VEHICLE_MODELS) {
-    if (normalised.includes(model)) {
-      vehicle = model.charAt(0).toUpperCase() + model.slice(1);
+    const idx = normalised.indexOf(model);
+    if (idx !== -1) {
+      // Capture model + optional variant token like "Pulsar 150", "Activa 6G", "Classic 350"
+      const after = normalised.slice(idx).match(new RegExp(`(${model}(?:\\s+(?:6g|5g|125|150|160|180|200|220|350|plus|rtr|pro))?)`, 'i'));
+      const rawModel = after ? after[1] : model;
+      vehicle = rawModel
+        .split(/\s+/)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
       break;
     }
   }
 
-  const regMatch = normalised.match(/\b([a-z]{2}\s*\d{1,2}\s*[a-z]{1,3}\s*\d{1,4})\b/i);
-  if (regMatch) {
-    registration = regMatch[1].toUpperCase().replace(/\s+/g, ' ');
-  } else {
-    const digitsMatch = normalised.match(/\b(\d{3,4})\b/);
-    if (digitsMatch) registration = digitsMatch[1];
+  const phoneMatch = normalised.match(/\b([6-9]\d{9})\b/);
+  if (phoneMatch) {
+    customerPhone = phoneMatch[1];
   }
 
-  return { vehicle, registration };
+  const nameMatch = normalised.match(/(?:customer|naam|name)\s+([a-z]+(?:\s+[a-z]+)?)/i);
+  if (nameMatch) {
+    customerName = nameMatch[1]
+      .split(/\s+/)
+      .filter((w) => !['number', 'no', 'phone', 'ka', 'ki'].includes(w))
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+  }
+
+  const regMatch = normalised.match(/\b([a-z]{2}\s*\d{1,2}\s*[a-z]{1,3}\s*\d{1,4})\b/i);
+  if (regMatch) {
+    registration = regMatch[1].toUpperCase().replace(/\s+/g, '-');
+  } else {
+    const digitsMatch = normalised.match(/\b(\d{4})\b/) || normalised.match(/\b(\d{3})\b/);
+    if (digitsMatch) registration = `MP-04-XX-${digitsMatch[1]}`;
+  }
+
+  return { vehicle, registration, customerName, customerPhone };
 }
 
 // ---------------------------------------------------------------------------
@@ -362,16 +392,20 @@ function buildHindiConfirmation(intent, resolvedItems, labourCharge, grandTotal,
   if (intent === 'CREATE_BAY') {
     return 'Nayi bay bana di gayi hai.';
   }
+  if (intent === 'OPEN_BILL') {
+    return `Bill khol diya hai. Total ₹${grandTotal} hai.`;
+  }
+  if (intent === 'REMOVE_ITEM') {
+    if (!resolvedItems || resolvedItems.length === 0) {
+      return 'Kaunsa part hatana hai, samajh nahi aaya.';
+    }
+    return `${resolvedItems.map((i) => i.oemName).join(', ')} hata diya gaya hai.`;
+  }
   if (intent === 'CHECK_TOTAL') {
     return `Total bill ₹${grandTotal} hai.`;
   }
   if (intent === 'MARK_READY') {
     return 'Vehicle ready hai, deliver kar sakte hain.';
-  }
-
-  // ADD_ITEMS
-  if (!resolvedItems || resolvedItems.length === 0) {
-    return 'Koi item match nahi hua. Dobara bolo.';
   }
 
   // Find bay display label
@@ -384,6 +418,17 @@ function buildHindiConfirmation(intent, resolvedItems, labourCharge, grandTotal,
       const regShort = reg.match(/(\d{3,4})/)?.[1] || reg;
       bayLabel = `${model} ${regShort}`.trim();
     }
+  }
+
+  // ADD_ITEMS (allow labour-only updates too)
+  if ((!resolvedItems || resolvedItems.length === 0) && labourCharge > 0) {
+    return bayLabel
+      ? `${bayLabel} mein labour ₹${labourCharge} update hua. Total bill ₹${grandTotal}.`
+      : `Labour ₹${labourCharge} update hua. Total bill ₹${grandTotal}.`;
+  }
+
+  if (!resolvedItems || resolvedItems.length === 0) {
+    return 'Koi item match nahi hua. Kripya part ka naam likhein ya bolein.';
   }
 
   const itemNames = resolvedItems.map((it) => {

@@ -14,6 +14,8 @@ export default function NightVoiceConsole({
   const [isRecording, setIsRecording] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [audioReadback, setAudioReadback] = useState(true);
+  const [autoSendDictation, setAutoSendDictation] = useState(true);
+  const [dictationPending, setDictationPending] = useState(false);
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [groqKey, setGroqKey] = useState(() => sessionStorage.getItem('groqApiKey') || '');
   const [hoveredChip, setHoveredChip] = useState(null);
@@ -21,6 +23,7 @@ export default function NightVoiceConsole({
 
   const inputRef = useRef(null);
   const debounceRef = useRef(null);
+  const prevLengthRef = useRef(0);
   const recognitionRef = useRef(null);
   const audioCtxRef = useRef(null);
   const analyserRef = useRef(null);
@@ -83,10 +86,15 @@ export default function NightVoiceConsole({
     (text, source = 'wispr_flow') => {
       const clean = (text || '').trim();
       if (!clean) return;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      setDictationPending(false);
       onResolve(clean, source);
       setCommandText('');
-      setFlashPill(true);
-      setTimeout(() => setFlashPill(false), 2000);
+      prevLengthRef.current = 0;
+      if (source === 'wispr_flow') {
+        setFlashPill(true);
+        setTimeout(() => setFlashPill(false), 2000);
+      }
     },
     [onResolve]
   );
@@ -94,13 +102,28 @@ export default function NightVoiceConsole({
   const handleInputChange = useCallback(
     (e) => {
       const val = e.target.value;
+      const delta = val.length - prevLengthRef.current;
+      prevLengthRef.current = val.length;
       setCommandText(val);
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => {
-        if (val.trim()) submitCommand(val, 'wispr_flow');
-      }, 750);
+
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+
+      // Only auto-submit on large dictation/paste bursts (e.g. Wispr Flow injecting a sentence),
+      // NEVER while typing character-by-character so pausing mid-sentence never interrupts you.
+      if (autoSendDictation && delta >= 10 && val.trim().length >= 10) {
+        setDictationPending(true);
+        debounceRef.current = setTimeout(() => {
+          setDictationPending(false);
+          submitCommand(val, 'wispr_flow');
+        }, 1600);
+      } else {
+        setDictationPending(false);
+      }
     },
-    [submitCommand]
+    [autoSendDictation, submitCommand]
   );
 
   const handleKeyDown = useCallback(
@@ -199,6 +222,8 @@ export default function NightVoiceConsole({
     'Splendor 1234 mein clutch tar, plug cap aur Castrol oil jod do',
     'Bullet 5678 mein piche ka chimta, shocker seal aur disc pad likh, labour 400',
     'Activa 3402 mein tappet milana, o-ring aur link bush add kar',
+    'Nayi bike aayi hai Pulsar 150 number 8890 mein katori daal, labour 200',
+    '3402 ka WhatsApp bill kholo',
   ];
 
   const pillActive = { background: '#ffffeb', color: '#121211' };
@@ -331,6 +356,24 @@ export default function NightVoiceConsole({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <button
+              onClick={() => setAutoSendDictation(!autoSendDictation)}
+              title="Auto-submit when Wispr Flow injects a full dictated sentence (never interrupts manual typing)"
+              style={{
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.14)',
+                borderRadius: 999,
+                padding: '5px 14px',
+                color: autoSendDictation ? '#f0d7ff' : '#c9c9b8',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+              }}
+            >
+              {autoSendDictation ? '⚡ Auto-Send Dictation: ON' : '⌨️ Manual Enter Only'}
+            </button>
+
+            <button
               onClick={() => setAudioReadback(!audioReadback)}
               style={{
                 background: 'rgba(255,255,255,0.08)',
@@ -448,6 +491,44 @@ export default function NightVoiceConsole({
                 {isResolving ? 'Resolving...' : 'Resolve SKU ↵'}
               </button>
             </div>
+
+            {dictationPending && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginTop: 10,
+                  marginRight: 8,
+                  background: '#ffa946',
+                  color: '#1a1a1a',
+                  borderRadius: 999,
+                  padding: '5px 14px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                <span>⚡ Wispr dictation detected — sending in 1.6s (type to keep editing)</span>
+                <button
+                  onClick={() => {
+                    if (debounceRef.current) clearTimeout(debounceRef.current);
+                    setDictationPending(false);
+                  }}
+                  style={{
+                    background: '#121211',
+                    color: '#ffffeb',
+                    border: 'none',
+                    borderRadius: 999,
+                    padding: '2px 8px',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
 
             {flashPill && (
               <div
