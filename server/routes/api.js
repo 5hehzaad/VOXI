@@ -50,11 +50,14 @@ router.post('/bays', (req, res) => {
     customerPhone: customerPhone || '',
     status: 'Inspecting',
     items: [],
-    labourCharge: 0
+    labourCharge: 0,
+    paid: false,
+    paymentMethod: null,
+    createdAt: new Date().toISOString()
   };
   db.bays.push(newBay);
   writeDB(db);
-  res.json(newBay);
+  res.json({ ...newBay, total: 0 });
 });
 
 // 4. PATCH /api/bays/:id
@@ -65,23 +68,59 @@ router.patch('/bays/:id', (req, res) => {
     return res.status(404).json({ error: 'Bay not found' });
   }
 
-  const { status, labourCharge, customerName, customerPhone, removeItemIndex, updateItem } = req.body;
+  const {
+    status,
+    labourCharge,
+    customerName,
+    customerPhone,
+    removeItemIndex,
+    updateItem,
+    addItem,
+    paid,
+    paymentMethod
+  } = req.body;
 
   if (status !== undefined) bay.status = status;
-  if (labourCharge !== undefined) bay.labourCharge = labourCharge;
+  if (labourCharge !== undefined) bay.labourCharge = Math.max(0, Number(labourCharge) || 0);
   if (customerName !== undefined) bay.customerName = customerName;
   if (customerPhone !== undefined) bay.customerPhone = customerPhone;
+  if (paid !== undefined) bay.paid = Boolean(paid);
+  if (paymentMethod !== undefined) bay.paymentMethod = paymentMethod;
+
+  if (addItem) {
+    if (!bay.items) bay.items = [];
+    const dictEntry = addItem.sku ? dictionary.find(d => d.sku === addItem.sku) : null;
+    if (dictEntry) {
+      bay.items.push({
+        sku: dictEntry.sku,
+        oemName: dictEntry.oemName,
+        slangUsed: addItem.slangUsed || (dictEntry.slang && dictEntry.slang[0]) || 'manual',
+        mrp: dictEntry.mrp,
+        qty: Math.max(1, Number(addItem.qty) || 1)
+      });
+      if (bay.status === 'Inspecting') bay.status = 'In Progress';
+    } else if (addItem.oemName) {
+      bay.items.push({
+        sku: addItem.sku || 'CUSTOM',
+        oemName: addItem.oemName,
+        slangUsed: addItem.slangUsed || 'manual',
+        mrp: Math.max(0, Number(addItem.mrp) || 0),
+        qty: Math.max(1, Number(addItem.qty) || 1)
+      });
+      if (bay.status === 'Inspecting') bay.status = 'In Progress';
+    }
+  }
 
   if (removeItemIndex !== undefined && bay.items && removeItemIndex >= 0 && removeItemIndex < bay.items.length) {
     bay.items.splice(removeItemIndex, 1);
   }
 
   if (updateItem && updateItem.index !== undefined && bay.items && updateItem.index >= 0 && updateItem.index < bay.items.length) {
-    bay.items[updateItem.index].qty = updateItem.qty;
+    bay.items[updateItem.index].qty = Math.max(1, Number(updateItem.qty) || 1);
   }
 
   writeDB(db);
-  res.json(bay);
+  res.json({ ...bay, total: computeBayTotal(bay) });
 });
 
 // 5. DELETE /api/bays/:id

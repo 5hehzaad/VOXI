@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 const STATUS_COLORS = {
   Inspecting: '#ffbcf2',
@@ -11,6 +11,7 @@ const STATUSES = ['Inspecting', 'In Progress', 'Ready for Delivery'];
 export default function BayCard({
   bay,
   bayIndex,
+  dictionary = [],
   isActive,
   isHighlighted,
   onSelect,
@@ -19,6 +20,9 @@ export default function BayCard({
   onWhatsAppBill,
   onSpeakTotal,
 }) {
+  const [editingLabour, setEditingLabour] = useState(false);
+  const [labourInput, setLabourInput] = useState('');
+
   const statusColor = STATUS_COLORS[bay.status] || '#e4e4d0';
   const items = bay.items || [];
   const labourCharge = bay.labourCharge || 0;
@@ -28,6 +32,14 @@ export default function BayCard({
   const bayNumber = String((bayIndex ?? 0) + 1).padStart(2, '0');
   const registration = bay.registration || bay.regNumber || 'N/A';
   const vehicle = bay.vehicle || bay.vehicleName || 'Two-Wheeler';
+
+  const commitLabourEdit = () => {
+    const parsed = Math.max(0, parseInt(labourInput, 10) || 0);
+    setEditingLabour(false);
+    if (parsed !== labourCharge) {
+      onUpdate(bay.id, { labourCharge: parsed });
+    }
+  };
 
   return (
     <div
@@ -47,7 +59,7 @@ export default function BayCard({
       }}
     >
       <div>
-        {/* Top row: Bay badge + Status + Delete */}
+        {/* Top row: Bay badge + Paid pill + Status + Delete */}
         <div
           style={{
             display: 'flex',
@@ -57,7 +69,7 @@ export default function BayCard({
             marginBottom: 12,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span
               style={{
                 fontSize: 11,
@@ -81,6 +93,20 @@ export default function BayCard({
                 }}
               >
                 SELECTED
+              </span>
+            )}
+            {bay.paid && (
+              <span
+                style={{
+                  background: '#34d399',
+                  color: '#1a1a1a',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                }}
+              >
+                ✓ PAID · {bay.paymentMethod || 'UPI'}
               </span>
             )}
           </div>
@@ -177,13 +203,13 @@ export default function BayCard({
           style={{
             borderTop: '1px solid #e4e4d0',
             paddingTop: 10,
-            marginBottom: 12,
-            minHeight: 54,
+            marginBottom: 10,
+            minHeight: 48,
           }}
         >
           {items.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: '#8c8c80', fontStyle: 'italic', padding: '10px 0' }}>
-              No parts logged yet — speak or click a Hinglish chip above.
+            <div style={{ fontSize: 12.5, color: '#8c8c80', fontStyle: 'italic', padding: '8px 0' }}>
+              No parts logged yet — speak, click a chip, or quick-add below.
             </div>
           ) : (
             items.map((item, i) => (
@@ -246,10 +272,42 @@ export default function BayCard({
             ))
           )}
         </div>
+
+        {/* Quick Add Part Picker (1-tap fallback alongside voice) */}
+        {dictionary.length > 0 && (
+          <div style={{ marginBottom: 12 }} onClick={(e) => e.stopPropagation()}>
+            <select
+              value=""
+              onChange={(e) => {
+                if (!e.target.value) return;
+                onUpdate(bay.id, { addItem: { sku: e.target.value, qty: 1 } });
+              }}
+              style={{
+                width: '100%',
+                padding: '7px 12px',
+                borderRadius: 10,
+                border: '1px dashed #c9c9b8',
+                background: '#ffffeb',
+                color: '#4a4a43',
+                fontSize: 12,
+                fontWeight: 600,
+                fontFamily: 'inherit',
+                cursor: 'pointer',
+              }}
+            >
+              <option value="">+ Quick Add Part / Service...</option>
+              {dictionary.map((d) => (
+                <option key={d.sku} value={d.sku}>
+                  {d.slang?.[0]} → {d.oemName} (₹{d.mrp})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div>
-        {/* Labour Controls */}
+        {/* Labour Controls (click pill to type exact ₹ amount, or use ±50) */}
         <div
           style={{
             display: 'flex',
@@ -281,20 +339,58 @@ export default function BayCard({
             >
               −
             </button>
-            <span
-              style={{
-                fontSize: 14,
-                fontWeight: 700,
-                background: '#ffa946',
-                color: '#1a1a1a',
-                padding: '3px 10px',
-                borderRadius: 999,
-                minWidth: 56,
-                textAlign: 'center',
-              }}
-            >
-              ₹{labourCharge}
-            </span>
+
+            {editingLabour ? (
+              <input
+                type="number"
+                min={0}
+                autoFocus
+                value={labourInput}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => setLabourInput(e.target.value)}
+                onBlur={commitLabourEdit}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitLabourEdit();
+                  if (e.key === 'Escape') setEditingLabour(false);
+                }}
+                style={{
+                  width: 68,
+                  padding: '3px 8px',
+                  borderRadius: 999,
+                  border: '1.5px solid #1a1a1a',
+                  background: '#ffffeb',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  textAlign: 'center',
+                  fontFamily: 'inherit',
+                }}
+              />
+            ) : (
+              <button
+                title="Click to enter exact labour amount"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLabourInput(String(labourCharge));
+                  setEditingLabour(true);
+                }}
+                style={{
+                  fontSize: 14,
+                  fontWeight: 700,
+                  background: '#ffa946',
+                  color: '#1a1a1a',
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                  minWidth: 56,
+                  textAlign: 'center',
+                  border: 'none',
+                  cursor: 'text',
+                  fontFamily: 'inherit',
+                }}
+              >
+                ₹{labourCharge}
+              </button>
+            )}
+
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -327,7 +423,7 @@ export default function BayCard({
           }}
         >
           <span style={{ fontSize: 14, fontWeight: 700, color: '#1a1a1a' }}>Grand Total</span>
-          <span style={{ fontSize: 26, fontWeight: 800, color: '#1a1a1a' }}>
+          <span style={{ fontSize: 26, fontWeight: 800, color: bay.paid ? '#034f46' : '#1a1a1a' }}>
             ₹{grandTotal.toLocaleString('en-IN')}
           </span>
         </div>

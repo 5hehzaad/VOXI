@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
+export default function WhatsAppBillModal({ isOpen, onClose, bay, onUpdate }) {
   const [copied, setCopied] = useState(false);
 
   if (!isOpen || !bay) return null;
@@ -43,6 +43,7 @@ export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
     `🛠️ Labour Charge: ₹${labourCharge}`,
     '━━━━━━━━━━━━━━━━━━',
     `💰 *GRAND TOTAL: ₹${total.toLocaleString('en-IN')}*`,
+    bay.paid ? `✅ Status: PAID (${bay.paymentMethod || 'UPI'})` : '⏳ Status: Payment Pending',
     '',
     `💳 Pay via UPI: voxi.garage@upi`,
     `🔗 ${upiString}`,
@@ -60,6 +61,41 @@ export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
     }
   };
 
+  const handleMarkPaid = async (method) => {
+    if (!onUpdate) return;
+    await onUpdate(bay.id, {
+      paid: true,
+      paymentMethod: method,
+      status: 'Ready for Delivery',
+    });
+  };
+
+  const handlePrintReceipt = () => {
+    const win = window.open('', '_blank', 'width=420,height=640');
+    if (!win) return;
+    const rows = items
+      .map(
+        (it) =>
+          `<tr><td style="padding:6px 0;border-bottom:1px dashed #ddd;">${it.oemName} ×${it.qty || 1}</td><td style="text-align:right;padding:6px 0;border-bottom:1px dashed #ddd;">₹${(it.mrp || 0) * (it.qty || 1)}</td></tr>`
+      )
+      .join('');
+    win.document.write(`<!doctype html><html><head><title>VOXI Receipt - ${registration}</title></head><body style="font-family:system-ui,sans-serif;max-width:340px;margin:20px auto;color:#111;">
+      <h2 style="margin:0;">VOXI Auto Garage</h2>
+      <p style="margin:4px 0 12px;font-size:12px;color:#555;">Tax Invoice / ग्राहक बिल</p>
+      <div style="font-size:13px;margin-bottom:12px;">
+        <strong>${vehicle}</strong> (${registration})<br/>
+        Customer: ${customerName}
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">${rows}
+        <tr><td style="padding:8px 0;">Labour Charge</td><td style="text-align:right;">₹${labourCharge}</td></tr>
+        <tr style="border-top:2px solid #111;font-weight:800;font-size:16px;"><td style="padding:10px 0;">TOTAL</td><td style="text-align:right;">₹${total.toLocaleString('en-IN')}</td></tr>
+      </table>
+      <p style="font-size:12px;margin-top:14px;">Status: <strong>${bay.paid ? `PAID (${bay.paymentMethod || 'UPI'})` : 'Pending'}</strong> · UPI: voxi.garage@upi</p>
+      <script>window.onload = function(){ window.print(); };</script>
+    </body></html>`);
+    win.document.close();
+  };
+
   const whatsappUrl = waPhone
     ? `https://wa.me/${waPhone}?text=${encodeURIComponent(billText)}`
     : `https://wa.me/?text=${encodeURIComponent(billText)}`;
@@ -73,7 +109,7 @@ export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
           background: '#ffffff',
           border: '2px solid #121211',
           borderRadius: 30,
-          width: 'min(410px, 94vw)',
+          width: 'min(420px, 94vw)',
           maxHeight: '92vh',
           overflowY: 'auto',
           boxShadow: '0 28px 70px rgba(18, 18, 17, 0.35)',
@@ -122,6 +158,20 @@ export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
               >
                 {vehicle}
               </span>
+              {bay.paid && (
+                <span
+                  style={{
+                    background: '#34d399',
+                    color: '#1a1a1a',
+                    padding: '3px 10px',
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 800,
+                  }}
+                >
+                  ✓ PAID · {bay.paymentMethod || 'UPI'}
+                </span>
+              )}
             </div>
           </div>
 
@@ -204,7 +254,7 @@ export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
               alignItems: 'baseline',
               paddingTop: 12,
               borderTop: '2px dashed #e4e4d0',
-              marginBottom: 20,
+              marginBottom: 18,
             }}
           >
             <span style={{ fontSize: 15, fontWeight: 700, color: '#1a1a1a' }}>Grand Total</span>
@@ -219,16 +269,16 @@ export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
               background: '#f6f6e0',
               border: '1.5px solid #e4e4d0',
               borderRadius: 20,
-              padding: 18,
+              padding: 16,
               textAlign: 'center',
-              marginBottom: 18,
+              marginBottom: 16,
             }}
           >
             <img
               src={qrUrl}
               alt={`UPI QR for ₹${total}`}
-              width={160}
-              height={160}
+              width={150}
+              height={150}
               style={{
                 borderRadius: 12,
                 background: '#ffffff',
@@ -246,8 +296,68 @@ export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div style={{ display: 'flex', gap: 10 }}>
+          {/* Payment Settlement Row */}
+          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+            {bay.paid ? (
+              <button
+                onClick={() => onUpdate && onUpdate(bay.id, { paid: false, paymentMethod: null })}
+                style={{
+                  flex: 1,
+                  background: '#d1fae5',
+                  color: '#034f46',
+                  border: '1.5px solid #34d399',
+                  borderRadius: 12,
+                  padding: '10px 12px',
+                  fontSize: 13,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >
+                ✅ Paid via {bay.paymentMethod || 'UPI'} (Click to Undo)
+              </button>
+            ) : (
+              <>
+                <button
+                  onClick={() => handleMarkPaid('UPI')}
+                  style={{
+                    flex: 1,
+                    background: '#34d399',
+                    color: '#1a1a1a',
+                    border: '1.5px solid #1a1a1a',
+                    borderRadius: 12,
+                    padding: '10px 12px',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                  }}
+                >
+                  ✅ Mark Paid (UPI)
+                </button>
+                <button
+                  onClick={() => handleMarkPaid('Cash')}
+                  style={{
+                    flex: 1,
+                    background: '#ffa946',
+                    color: '#1a1a1a',
+                    border: '1.5px solid #1a1a1a',
+                    borderRadius: 12,
+                    padding: '10px 12px',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                  }}
+                >
+                  💵 Mark Paid (Cash)
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Share & Print Actions */}
+          <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={handleCopy}
               style={{
@@ -256,14 +366,32 @@ export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
                 color: '#1a1a1a',
                 border: '1.5px solid #e4e4d0',
                 borderRadius: 12,
-                padding: '11px 14px',
-                fontSize: 13,
+                padding: '10px 10px',
+                fontSize: 12.5,
                 fontWeight: 700,
                 cursor: 'pointer',
                 fontFamily: 'inherit',
               }}
             >
-              {copied ? '✅ Copied!' : '📋 Copy Bill'}
+              {copied ? '✅ Copied' : '📋 Copy'}
+            </button>
+
+            <button
+              onClick={handlePrintReceipt}
+              style={{
+                flex: 1,
+                background: '#f6f6e0',
+                color: '#1a1a1a',
+                border: '1.5px solid #e4e4d0',
+                borderRadius: 12,
+                padding: '10px 10px',
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+              }}
+            >
+              🖨️ Print / PDF
             </button>
 
             <a
@@ -271,22 +399,22 @@ export default function WhatsAppBillModal({ isOpen, onClose, bay }) {
               target="_blank"
               rel="noopener noreferrer"
               style={{
-                flex: 1.2,
+                flex: 1.4,
                 background: '#034f46',
                 color: '#ffffeb',
                 borderRadius: 12,
-                padding: '11px 14px',
-                fontSize: 13,
+                padding: '10px 12px',
+                fontSize: 12.5,
                 fontWeight: 700,
                 textDecoration: 'none',
                 textAlign: 'center',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 6,
+                gap: 4,
               }}
             >
-              📲 Send on WhatsApp
+              📲 WhatsApp
             </a>
           </div>
         </div>

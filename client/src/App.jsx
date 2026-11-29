@@ -11,13 +11,14 @@ export default function App() {
   const [activeView, setActiveView] = useState('workshop');
   const [bays, setBays] = useState([]);
   const [voiceLogs, setVoiceLogs] = useState([]);
+  const [dictionary, setDictionary] = useState([]);
   const [activeBayId, setActiveBayId] = useState('bay-1');
   const [highlightedBayId, setHighlightedBayId] = useState(null);
   const [healthStatus, setHealthStatus] = useState(null);
   const [lastResolution, setLastResolution] = useState(null);
   const [isResolving, setIsResolving] = useState(false);
   const [showNewBayModal, setShowNewBayModal] = useState(false);
-  const [billModalBay, setBillModalBay] = useState(null);
+  const [billModalBayId, setBillModalBayId] = useState(null);
   const [showAuditLog, setShowAuditLog] = useState(false);
 
   const fetchHealth = useCallback(async () => {
@@ -48,6 +49,10 @@ export default function App() {
   useEffect(() => {
     fetchHealth();
     refreshBays();
+    fetch('/api/dictionary')
+      .then((r) => r.json())
+      .then((d) => Array.isArray(d) && setDictionary(d))
+      .catch(() => {});
   }, [fetchHealth, refreshBays]);
 
   const handleVoiceResolve = useCallback(
@@ -84,11 +89,8 @@ export default function App() {
           setHighlightedBayId(data.targetBayId);
           setTimeout(() => setHighlightedBayId(null), 1500);
         }
-        if (data.openBill && Array.isArray(data.bays)) {
-          const target = data.bays.find((b) => b.id === data.targetBayId);
-          if (target) {
-            setBillModalBay(target);
-          }
+        if (data.openBill && data.targetBayId) {
+          setBillModalBayId(data.targetBayId);
         }
       } catch (err) {
         console.error('Voice resolve failed:', err);
@@ -178,11 +180,20 @@ export default function App() {
     [bays, activeBayId]
   );
 
+  const billModalBay = useMemo(
+    () => (billModalBayId ? bays.find((b) => b.id === billModalBayId) || null : null),
+    [bays, billModalBayId]
+  );
+
   const kpis = useMemo(() => {
-    const totalRevenue = bays.reduce((sum, b) => {
+    let totalRevenue = 0;
+    let collectedRevenue = 0;
+    for (const b of bays) {
       const partSum = (b.items || []).reduce((s, it) => s + (it.mrp || 0) * (it.qty || 1), 0);
-      return sum + partSum + (b.labourCharge || 0);
-    }, 0);
+      const bayTotal = partSum + (b.labourCharge || 0);
+      totalRevenue += bayTotal;
+      if (b.paid) collectedRevenue += bayTotal;
+    }
     const partsRecovered = bays.reduce(
       (sum, b) => sum + (b.items || []).reduce((s, it) => s + (it.qty || 1), 0),
       0
@@ -190,6 +201,7 @@ export default function App() {
     return {
       activeBays: bays.length,
       totalRevenue,
+      collectedRevenue,
       partsRecovered,
       commandsLogged: voiceLogs.length,
     };
@@ -238,6 +250,9 @@ export default function App() {
                 </div>
                 <div style={{ fontSize: 28, fontWeight: 800, color: '#034f46', marginTop: 4 }}>
                   ₹{kpis.totalRevenue.toLocaleString('en-IN')}
+                </div>
+                <div style={{ fontSize: 11.5, color: '#4a4a43', marginTop: 2 }}>
+                  Collected: <strong>₹{kpis.collectedRevenue.toLocaleString('en-IN')}</strong>
                 </div>
               </div>
 
@@ -294,12 +309,13 @@ export default function App() {
                   key={bay.id}
                   bay={bay}
                   bayIndex={idx}
+                  dictionary={dictionary}
                   isActive={bay.id === activeBayId}
                   isHighlighted={bay.id === highlightedBayId}
                   onSelect={setActiveBayId}
                   onUpdate={handleUpdateBay}
                   onDelete={handleDeleteBay}
-                  onWhatsAppBill={(b) => setBillModalBay(b)}
+                  onWhatsAppBill={(b) => setBillModalBayId(b.id)}
                   onSpeakTotal={handleSpeakTotal}
                 />
               ))}
@@ -418,8 +434,9 @@ export default function App() {
 
       <WhatsAppBillModal
         isOpen={!!billModalBay}
-        onClose={() => setBillModalBay(null)}
+        onClose={() => setBillModalBayId(null)}
         bay={billModalBay}
+        onUpdate={handleUpdateBay}
       />
     </div>
   );
