@@ -68,9 +68,16 @@ router.post('/bays', (req, res) => {
       }))
     : [];
 
+  const rawReg = String(registration || registrationNumber || '').trim();
+  const safeReg = !rawReg
+    ? 'UNSCANNED-BAY'
+    : rawReg.length > 16
+    ? normalizeIndianPlate(rawReg).plateNumber
+    : rawReg.toUpperCase();
+
   const newBay = {
     id: 'bay-' + Date.now(),
-    registration: registration || registrationNumber || '',
+    registration: safeReg,
     vehicle: vehicle || vehicleModel || '',
     vehicleType: vehicleType === '4W' ? '4W' : '2W',
     rtoLocation: rtoLocation || '',

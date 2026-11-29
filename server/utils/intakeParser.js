@@ -64,7 +64,7 @@ function normalizeIndianPlate(rawText) {
   const input = String(rawText || '').trim();
   if (!input) {
     return {
-      plateNumber: '',
+      plateNumber: 'UNSCANNED-BAY',
       shortCode: '',
       rtoLocation: '',
       rawText: '',
@@ -73,8 +73,9 @@ function normalizeIndianPlate(rawText) {
     };
   }
 
-  // Strip common plate sticker noise ("IND", punctuation, whitespace)
-  const cleaned = input
+  // Strip 10-digit mobile numbers & common plate sticker noise ("IND", punctuation, spaces)
+  const withoutPhones = input.replace(/\b[6-9]\d{9}\b/g, ' ');
+  const cleaned = withoutPhones
     .toUpperCase()
     .replace(/\bIND\b/g, '')
     .replace(/[^A-Z0-9]/g, '');
@@ -91,7 +92,7 @@ function normalizeIndianPlate(rawText) {
         plateNumber,
         shortCode: num,
         rtoLocation: 'Bharat Series (BH)',
-        rawText: input,
+        rawText: input.slice(0, 32),
         isValid: true,
         confidence: 96,
       };
@@ -115,33 +116,34 @@ function normalizeIndianPlate(rawText) {
         plateNumber,
         shortCode: number,
         rtoLocation,
-        rawText: input,
+        rawText: input.slice(0, 32),
         isValid: true,
         confidence: 98,
       };
     }
   }
 
-  // 3. Fallback if only 4 digits were spoken/scanned
-  const digitsOnly = cleaned.match(/(\d{4})/);
+  // 3. Fallback if only a 4-digit registration code was spoken/scanned (never leak raw sentence)
+  const digitsOnly = withoutPhones.match(/\b(\d{4})\b/);
   if (digitsOnly) {
     return {
-      plateNumber: input.toUpperCase(),
+      plateNumber: `MP-04-XX-${digitsOnly[1]}`,
       shortCode: digitsOnly[1],
       rtoLocation: 'India RTO',
-      rawText: input,
+      rawText: input.slice(0, 32),
       isValid: false,
-      confidence: 72,
+      confidence: 76,
     };
   }
 
+  // 4. Never place raw spoken complaints/sentences into registrationNumber
   return {
-    plateNumber: input.toUpperCase(),
+    plateNumber: 'UNSCANNED-BAY',
     shortCode: '',
     rtoLocation: '',
-    rawText: input,
+    rawText: '',
     isValid: false,
-    confidence: 50,
+    confidence: 0,
   };
 }
 
@@ -377,9 +379,13 @@ async function parseIntakeTranscript(transcript, plateNumber, groqApiKey) {
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Plate: prefer scanned plateNumber, else try extracting from transcript
+  // Plate: prefer scanned plateNumber, else try extracting a valid plate/4-digit code from transcript
   const plateCandidate = (plateNumber && plateNumber.trim()) || rawTranscript;
   const plateInfo = normalizeIndianPlate(plateCandidate);
+  const safePlateNumber =
+    plateInfo.plateNumber && plateInfo.plateNumber.length <= 16
+      ? plateInfo.plateNumber
+      : 'UNSCANNED-BAY';
 
   // Customer info extraction
   const phoneMatch = normalised.match(/\b([6-9]\d{9})\b/);
@@ -458,11 +464,11 @@ async function parseIntakeTranscript(transcript, plateNumber, groqApiKey) {
     if (merged.length > 0) suggestedParts = merged;
   }
 
-  const plateDisplay = plateInfo.plateNumber || 'New Vehicle';
+  const plateDisplay = safePlateNumber !== 'UNSCANNED-BAY' ? safePlateNumber : 'New Vehicle';
   const hindiConfirmation = `${plateDisplay}, ${vehicleModel} ka intake taiyaar hai. ${suggestedParts.length} parts suggest hue hain.`;
 
   return {
-    registrationNumber: plateInfo.plateNumber,
+    registrationNumber: safePlateNumber,
     shortCode: plateInfo.shortCode,
     rtoLocation: plateInfo.rtoLocation,
     vehicleModel,
@@ -473,7 +479,7 @@ async function parseIntakeTranscript(transcript, plateNumber, groqApiKey) {
     suggestedParts,
     estimatedLabour,
     confidence: {
-      plate: plateInfo.confidence || 90,
+      plate: plateInfo.confidence || 0,
       model: localVehicle.confidence,
       problem: localDetails.problemConfidence,
     },

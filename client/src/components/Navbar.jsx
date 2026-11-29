@@ -6,7 +6,6 @@ export default function Navbar({
   onNewBay,
   onOpenSmartIntake,
   onReset,
-  healthStatus,
 }) {
   const [ctaHover, setCtaHover] = useState(false);
 
@@ -15,8 +14,6 @@ export default function Navbar({
     { id: 'restock', label: '8 PM B2B Restock' },
     { id: 'dictionary', label: 'Slang Dictionary' },
   ];
-
-  const isKeyMissing = !healthStatus || healthStatus.keyStatus === 'key_not_set';
 
   return (
     <header
@@ -33,7 +30,7 @@ export default function Navbar({
         style={{
           maxWidth: 1240,
           margin: '0 auto',
-          background: 'rgba(255, 255, 235, 0.88)',
+          background: 'rgba(255, 255, 235, 0.9)',
           backdropFilter: 'blur(14px)',
           WebkitBackdropFilter: 'blur(14px)',
           border: '1.5px solid #e4e4d0',
@@ -42,13 +39,13 @@ export default function Navbar({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12,
+          gap: 10,
           flexWrap: 'wrap',
           boxShadow: '0 8px 28px rgba(18, 18, 17, 0.08)',
           pointerEvents: 'auto',
         }}
       >
-        {/* Brand Wordmark + Waveform Mark */}
+        {/* Left: Brand Wordmark + Waveform Mark */}
         <div
           onClick={() => setActiveView('workshop')}
           style={{
@@ -93,7 +90,7 @@ export default function Navbar({
           </div>
         </div>
 
-        {/* Center Pill Tabs */}
+        {/* Center: Clean Pill Tabs */}
         <div
           style={{
             display: 'flex',
@@ -131,30 +128,8 @@ export default function Navbar({
           })}
         </div>
 
-        {/* Right Actions + Engine Status Badge */}
+        {/* Right: Reset + Compact Scan Plate Shortcut + Cobalt New Bike Bay CTA */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span
-            title={
-              isKeyMissing
-                ? 'Running 100% offline deterministic Hinglish Slang Engine'
-                : 'Groq Cloud LLaMA 3.3 configured'
-            }
-            style={{
-              background: isKeyMissing ? '#f6f6e0' : '#d1fae5',
-              color: isKeyMissing ? '#4a4a43' : '#034f46',
-              border: '1px solid #e4e4d0',
-              borderRadius: 999,
-              padding: '6px 12px',
-              fontSize: 11,
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {isKeyMissing
-              ? 'Cloud LLM Key Not Set · Running Local Slang Engine'
-              : 'Groq Cloud LLaMA 3.3 · Active'}
-          </span>
-
           <button
             onClick={onReset}
             title="Reset bays and voice logs to demo seed data"
@@ -163,7 +138,7 @@ export default function Navbar({
               color: '#4a4a43',
               border: '1.5px solid #e4e4d0',
               borderRadius: 999,
-              padding: '8px 14px',
+              padding: '8px 13px',
               fontSize: 12,
               fontWeight: 700,
               cursor: 'pointer',
@@ -175,19 +150,20 @@ export default function Navbar({
 
           <button
             onClick={onOpenSmartIntake}
+            title="Quick shortcut to Scan Plate + Voice Intake"
             style={{
               background: '#f0d7ff',
               color: '#1a1a1a',
               border: '1.5px solid #1a1a1a',
               borderRadius: 999,
-              padding: '8px 15px',
+              padding: '8px 14px',
               fontSize: 12.5,
               fontWeight: 800,
               cursor: 'pointer',
               fontFamily: 'inherit',
             }}
           >
-            📸 Scan Plate + Voice Intake
+            📸 Scan Plate
           </button>
 
           <button
