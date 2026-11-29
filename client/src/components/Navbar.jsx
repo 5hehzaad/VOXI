@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 
 export default function Navbar({
+  uiMode,
+  setUiMode,
   activeView,
   setActiveView,
   onOpenSmartIntake,
@@ -13,6 +15,8 @@ export default function Navbar({
     { id: 'restock', label: '8 PM B2B Restock' },
     { id: 'dictionary', label: 'Slang Dictionary' },
   ];
+
+  const isUstaad = uiMode === 'ustaad';
 
   return (
     <header
@@ -27,9 +31,9 @@ export default function Navbar({
     >
       <nav
         style={{
-          maxWidth: 1240,
+          maxWidth: 1280,
           margin: '0 auto',
-          background: 'rgba(255, 255, 235, 0.9)',
+          background: 'rgba(255, 255, 235, 0.92)',
           backdropFilter: 'blur(14px)',
           WebkitBackdropFilter: 'blur(14px)',
           border: '1.5px solid #e4e4d0',
@@ -46,7 +50,7 @@ export default function Navbar({
       >
         {/* Left: Brand Wordmark + Waveform Mark */}
         <div
-          onClick={() => setActiveView('workshop')}
+          onClick={() => !isUstaad && setActiveView('workshop')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -84,54 +88,106 @@ export default function Navbar({
               VOXI
             </span>
             <span style={{ fontSize: 10, fontWeight: 600, color: '#8c8c80', letterSpacing: '0.04em' }}>
-              BHARAT GARAGE ERP
+              {isUstaad ? 'उस्ताद आवाज़ ऐप' : 'BHARAT GARAGE ERP'}
             </span>
           </div>
         </div>
 
-        {/* Center: Clean Pill Tabs */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            background: '#f6f6e0',
-            padding: 4,
-            borderRadius: 999,
-            border: '1px solid #e4e4d0',
-            flexWrap: 'wrap',
-          }}
-        >
-          {navTabs.map((tab) => {
-            const active = activeView === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveView(tab.id)}
-                style={{
-                  background: active ? '#121211' : 'transparent',
-                  color: active ? '#ffffeb' : '#4a4a43',
-                  border: 'none',
-                  borderRadius: 999,
-                  padding: '8px 16px',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                  transition: 'all 0.25s cubic-bezier(.16, 1, .3, 1)',
-                }}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        {/* Center: Mode Switcher + ERP Sub-Tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {/* High-Contrast Mode Switcher */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              background: '#121211',
+              padding: 4,
+              borderRadius: 999,
+            }}
+          >
+            <button
+              onClick={() => setUiMode('ustaad')}
+              style={{
+                background: isUstaad ? '#6bd49f' : 'transparent',
+                color: isUstaad ? '#121211' : '#ffffeb',
+                border: 'none',
+                borderRadius: 999,
+                padding: '7px 14px',
+                fontSize: 12.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              🔧 उस्ताद मोड (सरल हिंदी)
+            </button>
+            <button
+              onClick={() => setUiMode('erp')}
+              style={{
+                background: !isUstaad ? '#f0d7ff' : 'transparent',
+                color: !isUstaad ? '#121211' : '#ffffeb',
+                border: 'none',
+                borderRadius: 999,
+                padding: '7px 14px',
+                fontSize: 12.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              📊 Full ERP (Judge View)
+            </button>
+          </div>
+
+          {/* Full ERP Navigation Tabs */}
+          {!isUstaad && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                background: '#f6f6e0',
+                padding: 4,
+                borderRadius: 999,
+                border: '1px solid #e4e4d0',
+                flexWrap: 'wrap',
+              }}
+            >
+              {navTabs.map((tab) => {
+                const active = activeView === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveView(tab.id)}
+                    style={{
+                      background: active ? '#121211' : 'transparent',
+                      color: active ? '#ffffeb' : '#4a4a43',
+                      border: 'none',
+                      borderRadius: 999,
+                      padding: '7px 14px',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      transition: 'all 0.25s cubic-bezier(.16, 1, .3, 1)',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Right: Reset + Single Primary Cobalt CTA (Scan Plate + Voice Intake) */}
+        {/* Right: Reset + Primary CTA */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
             onClick={onReset}
-            title="Reset bays and voice logs to demo seed data"
+            title="Reset demo data"
             style={{
               background: 'transparent',
               color: '#4a4a43',
@@ -144,7 +200,7 @@ export default function Navbar({
               fontFamily: 'inherit',
             }}
           >
-            ↺ Reset
+            {isUstaad ? '↺ नया शुरू' : '↺ Reset'}
           </button>
 
           <button
@@ -165,7 +221,7 @@ export default function Navbar({
               transform: ctaHover ? 'translateY(-1px)' : 'none',
             }}
           >
-            📸 Scan Plate + Voice Intake
+            {isUstaad ? '📸 नई गाड़ी जोड़ें' : '📸 Scan Plate + Voice Intake'}
           </button>
         </div>
       </nav>

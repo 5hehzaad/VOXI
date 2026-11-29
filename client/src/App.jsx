@@ -6,9 +6,16 @@ import SmartIntakeModal from './components/SmartIntakeModal';
 import WhatsAppBillModal from './components/WhatsAppBillModal';
 import RestockDashboard from './components/RestockDashboard';
 import SlangDictionaryView from './components/SlangDictionaryView';
+import UstaadModeView from './components/UstaadModeView';
 
 export default function App() {
+  const [uiMode, setUiMode] = useState(() => localStorage.getItem('voxi_ui_mode') || 'erp');
   const [activeView, setActiveView] = useState('workshop');
+
+  const handleSetUiMode = useCallback((mode) => {
+    setUiMode(mode);
+    localStorage.setItem('voxi_ui_mode', mode);
+  }, []);
   const [bays, setBays] = useState([]);
   const [voiceLogs, setVoiceLogs] = useState([]);
   const [dictionary, setDictionary] = useState([]);
@@ -55,8 +62,8 @@ export default function App() {
   }, [fetchHealth, refreshBays]);
 
   const handleVoiceResolve = useCallback(
-    async (transcript, source = 'text') => {
-      if (!transcript || !transcript.trim()) return;
+    async (transcript, source = 'text', overrideBayId = null) => {
+      if (!transcript || !transcript.trim()) return null;
       setIsResolving(true);
       try {
         const headers = { 'Content-Type': 'application/json' };
@@ -70,7 +77,7 @@ export default function App() {
           headers,
           body: JSON.stringify({
             transcript,
-            activeBayId,
+            activeBayId: overrideBayId || activeBayId,
             source,
           }),
         });
@@ -91,8 +98,10 @@ export default function App() {
         if (data.openBill && data.targetBayId) {
           setBillModalBayId(data.targetBayId);
         }
+        return data;
       } catch (err) {
         console.error('Voice resolve failed:', err);
+        return null;
       } finally {
         setIsResolving(false);
       }
@@ -209,13 +218,28 @@ export default function App() {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--cream)', color: 'var(--ink)' }}>
       <Navbar
+        uiMode={uiMode}
+        setUiMode={handleSetUiMode}
         activeView={activeView}
         setActiveView={setActiveView}
         onOpenSmartIntake={() => setShowSmartIntake(true)}
         onReset={handleResetDemo}
       />
 
-      {activeView === 'workshop' && (
+      {uiMode === 'ustaad' ? (
+        <UstaadModeView
+          bays={bays}
+          dictionary={dictionary}
+          activeBayId={activeBayId}
+          onSelectBay={setActiveBayId}
+          onResolve={handleVoiceResolve}
+          onUpdateBay={handleUpdateBay}
+          onOpenSmartIntake={() => setShowSmartIntake(true)}
+          onOpenBill={(bayId) => setBillModalBayId(bayId)}
+        />
+      ) : (
+        <>
+          {activeView === 'workshop' && (
         <>
           <NightVoiceConsole
             onResolve={handleVoiceResolve}
@@ -349,9 +373,11 @@ export default function App() {
         </>
       )}
 
-      {activeView === 'restock' && <RestockDashboard />}
+          {activeView === 'restock' && <RestockDashboard />}
 
-      {activeView === 'dictionary' && <SlangDictionaryView onTestInConsole={handleTestInConsole} />}
+          {activeView === 'dictionary' && <SlangDictionaryView onTestInConsole={handleTestInConsole} />}
+        </>
+      )}
 
       <SmartIntakeModal
         isOpen={showSmartIntake}

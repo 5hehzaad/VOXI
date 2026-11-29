@@ -48,6 +48,7 @@ VOXI resolves:  ✅ Steering Ball Race / Cone Set (SKU-STR-101) · ₹450
 
 | Feature | Description |
 |---------|-------------|
+| 🔧 **Ustaad Mode (सरल हिंदी)** | 1-click switch between `Full ERP (Judge View)` and zero-jargon Hindi Voice UI with Undo & Hindi bill readback |
 | 📸 **Smart Gate Intake** | Scan HSRP number plate (`getUserMedia` + `Tesseract.js` + 3 zero-webcam test plates) + speak bike/car model & problem → auto-filled editable job card |
 | 🎙️ **Hinglish Voice Commands** | Speak in Hindi/Hinglish slang → instant SKU resolution, labour cost extraction, bill opening (`OPEN_BILL`), & item removal |
 | ⚡ **Wispr Flow Integration** | Hold `Ctrl+Win`, dictate anywhere — smart burst detection auto-submits dictated sentences without interrupting manual typing |
@@ -162,6 +163,7 @@ VOXI/
 │       └── components/
 │           ├── Navbar.jsx
 │           ├── NightVoiceConsole.jsx
+│           ├── UstaadModeView.jsx
 │           ├── AudioWaveform.jsx
 │           ├── SmartIntakeModal.jsx
 │           ├── BayCard.jsx
