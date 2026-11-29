@@ -83,46 +83,84 @@ function normalizeIndianPlate(rawText) {
     .replace(/\bIND\b/g, '')
     .replace(/[^A-Z0-9]/g, '');
 
-  // 1. Check BH-series: 2 digits + BH + 4 digits + 2 letters
-  const bhMatch = cleaned.match(/([A-Z0-9]{2})(B[H8])([A-Z0-9]{4})([A-Z0-9]{2})/);
-  if (bhMatch) {
-    const yr = fixDigits(bhMatch[1]);
-    const num = fixDigits(bhMatch[3]);
-    const ser = fixLetters(bhMatch[4]);
-    if (/^\d{2}$/.test(yr) && /^\d{4}$/.test(num) && /^[A-Z]{2}$/.test(ser)) {
-      const plateNumber = `${yr}-BH-${num}-${ser}`;
-      return {
-        plateNumber,
-        shortCode: num,
-        rtoLocation: 'Bharat Series (BH)',
-        rawText: input.slice(0, 32),
-        isValid: true,
-        confidence: 96,
-      };
+  // 1. Check BH-series anywhere in cleaned string (sliding match)
+  for (let i = 0; i <= cleaned.length - 10; i++) {
+    const sub = cleaned.slice(i, i + 10);
+    const bhMatch = sub.match(/^([A-Z0-9]{2})(B[H8])([A-Z0-9]{4})([A-Z0-9]{2})$/);
+    if (bhMatch) {
+      const yr = fixDigits(bhMatch[1]);
+      const num = fixDigits(bhMatch[3]);
+      const ser = fixLetters(bhMatch[4]);
+      if (/^\d{2}$/.test(yr) && /^\d{4}$/.test(num) && /^[A-Z]{2}$/.test(ser)) {
+        const plateNumber = `${yr}-BH-${num}-${ser}`;
+        return {
+          plateNumber,
+          shortCode: num,
+          rtoLocation: 'Bharat Series (BH)',
+          rawText: input.slice(0, 32),
+          isValid: true,
+          confidence: 96,
+        };
+      }
     }
   }
 
-  // 2. Standard Indian RTO: AA 00 AA 0000 or AA 00 A 0000
-  const rtoRegex = /([A-Z0-9]{2})([A-Z0-9]{2})([A-Z0-9]{1,2})([A-Z0-9]{4})/;
-  const match = cleaned.match(rtoRegex);
-  if (match) {
-    const state = fixLetters(match[1]);
-    const district = fixDigits(match[2]);
-    const series = fixLetters(match[3]);
-    const number = fixDigits(match[4]);
+  // 2a. First check spaced/hyphenated Indian RTO pattern with word boundaries (preferred for transcripts)
+  const spacedRto = withoutPhones
+    .toUpperCase()
+    .match(/\b([A-Z0-9]{2})[\s-]+([A-Z0-9]{2})[\s-]+([A-Z0-9]{1,2})[\s-]+([A-Z0-9]{4})\b/g);
+  if (spacedRto) {
+    for (const candidate of spacedRto) {
+      const parts = candidate.split(/[\s-]+/);
+      const state = fixLetters(parts[0]);
+      const district = fixDigits(parts[1]);
+      const series = fixLetters(parts[2]);
+      const number = fixDigits(parts[3]);
+      if (/^[A-Z]{2}$/.test(state) && /^\d{2}$/.test(district) && /^[A-Z]{1,2}$/.test(series) && /^\d{4}$/.test(number)) {
+        const prefix = `${state}-${district}`;
+        const plateNumber = `${prefix}-${series}-${number}`;
+        const rtoLocation = RTO_LOCATIONS[prefix] || STATE_NAMES[state] || `${state} RTO`;
+        return {
+          plateNumber,
+          shortCode: number,
+          rtoLocation,
+          rawText: candidate,
+          isValid: true,
+          confidence: 98,
+        };
+      }
+    }
+  }
 
-    if (/^[A-Z]{2}$/.test(state) && /^\d{2}$/.test(district) && /^[A-Z]{1,2}$/.test(series) && /^\d{4}$/.test(number)) {
-      const prefix = `${state}-${district}`;
-      const plateNumber = `${prefix}-${series}-${number}`;
-      const rtoLocation = RTO_LOCATIONS[prefix] || STATE_NAMES[state] || `${state} RTO`;
-      return {
-        plateNumber,
-        shortCode: number,
-        rtoLocation,
-        rawText: input.slice(0, 32),
-        isValid: true,
-        confidence: 98,
-      };
+  // 2b. Compact/no-space RTO scan (sliding across cleaned string so leading words don't block match)
+  for (let i = 0; i <= cleaned.length - 9; i++) {
+    for (const seriesLen of [2, 1]) {
+      const totalLen = 2 + 2 + seriesLen + 4;
+      if (i + totalLen > cleaned.length) continue;
+      const slice = cleaned.slice(i, i + totalLen);
+      const state = fixLetters(slice.slice(0, 2));
+      const district = fixDigits(slice.slice(2, 4));
+      const series = fixLetters(slice.slice(4, 4 + seriesLen));
+      const number = fixDigits(slice.slice(4 + seriesLen));
+
+      if (
+        STATE_NAMES[state] &&
+        /^\d{2}$/.test(district) &&
+        /^[A-Z]{1,2}$/.test(series) &&
+        /^\d{4}$/.test(number)
+      ) {
+        const prefix = `${state}-${district}`;
+        const plateNumber = `${prefix}-${series}-${number}`;
+        const rtoLocation = RTO_LOCATIONS[prefix] || STATE_NAMES[state];
+        return {
+          plateNumber,
+          shortCode: number,
+          rtoLocation,
+          rawText: slice,
+          isValid: true,
+          confidence: 98,
+        };
+      }
     }
   }
 

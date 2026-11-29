@@ -100,6 +100,7 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
   const recognitionRef = useRef(null);
   const debounceRef = useRef(null);
   const prevLenRef = useRef(0);
+  const plateSourceRef = useRef('none');
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -138,6 +139,7 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
       setIsSaving(false);
       setDictationNotice(false);
       prevLenRef.current = 0;
+      plateSourceRef.current = 'none';
     }
   }, [isOpen, stopCamera, stopMic]);
 
@@ -159,7 +161,10 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
       body: JSON.stringify({ imageBase64, rawOcrText }),
     });
     const data = await res.json();
-    if (data.plateNumber) setPlateNumber(data.plateNumber);
+    if (data.plateNumber && data.plateNumber !== 'UNSCANNED-BAY') {
+      setPlateNumber(data.plateNumber);
+      plateSourceRef.current = 'ocr';
+    }
     if (data.rtoLocation) setRtoLocation(data.rtoLocation);
     if (data.confidence) setPlateConfidence(data.confidence);
     return data;
@@ -256,18 +261,23 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
         const sessionKey = sessionStorage.getItem('groqApiKey');
         if (sessionKey) headers['x-groq-api-key'] = sessionKey;
 
+        const manualOrScannedPlate =
+          plateSourceRef.current === 'manual' || plateSourceRef.current === 'ocr'
+            ? plateNumber.trim()
+            : '';
+
         const res = await fetch('/api/intake/parse', {
           method: 'POST',
           headers,
           body: JSON.stringify({
-            plateNumber: plateNumber.trim(),
+            plateNumber: manualOrScannedPlate,
             transcript: textToParse,
             source,
           }),
         });
         const data = await res.json();
         setDraft({
-          registrationNumber: data.registrationNumber || plateNumber || 'MP-04-XX-0000',
+          registrationNumber: data.registrationNumber || plateNumber || 'UNSCANNED-BAY',
           rtoLocation: data.rtoLocation || rtoLocation || '',
           vehicleModel: data.vehicleModel || 'Two-Wheeler',
           vehicleType: data.vehicleType || '2W',
@@ -280,11 +290,16 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
           hindiConfirmation: data.hindiConfirmation || '',
           engineUsed: data.engineUsed || 'local_deterministic',
         });
-        if (data.registrationNumber && !plateNumber) {
+        if (
+          data.registrationNumber &&
+          data.registrationNumber !== 'UNSCANNED-BAY' &&
+          plateSourceRef.current !== 'manual' &&
+          plateSourceRef.current !== 'ocr'
+        ) {
+          plateSourceRef.current = 'transcript';
           setPlateNumber(data.registrationNumber);
-        }
-        if (data.rtoLocation && !rtoLocation) {
-          setRtoLocation(data.rtoLocation);
+          if (data.rtoLocation) setRtoLocation(data.rtoLocation);
+          if (data.confidence?.plate) setPlateConfidence(data.confidence.plate);
         }
       } catch (err) {
         console.error('Intake parse error:', err);
@@ -664,7 +679,11 @@ export default function SmartIntakeModal({ isOpen, onClose, dictionary = [], onC
                   <input
                     type="text"
                     value={plateNumber}
-                    onChange={(e) => setPlateNumber(e.target.value.toUpperCase())}
+                    onChange={(e) => {
+                      const val = e.target.value.toUpperCase();
+                      plateSourceRef.current = val.trim() ? 'manual' : 'none';
+                      setPlateNumber(val);
+                    }}
                     placeholder="MP-04-CJ-8821"
                     style={{
                       flex: 1,
