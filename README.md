@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://voxi-garage-erp.onrender.com/"><img src="https://img.shields.io/badge/Live%20Demo-voxi--garage--erp.onrender.com-034f46?style=flat-square&logo=render&logoColor=white" alt="Live Demo"/></a>
   <a href="#-one-command-launch"><img src="https://img.shields.io/badge/docker%20compose%20up-one%20command-0041ca?style=flat-square&logo=docker&logoColor=white" alt="Docker"/></a>
   <img src="https://img.shields.io/badge/port-3000-34d399?style=flat-square" alt="Port 3000"/>
   <img src="https://img.shields.io/badge/.env-not%20required-ffa946?style=flat-square" alt="No .env needed"/>
@@ -64,7 +65,7 @@ VOXI resolves:  ✅ Steering Ball Race / Cone Set (SKU-STR-101) · ₹450
 
 ## 🚀 One-Command Launch
 
-> 🌐 **Live Public Demo:** https://voxi-garage-erp.onrender.com/ *(Hosted via Docker with zero API keys)*
+> 🌐 **Live Public Demo:** https://voxi-garage-erp.onrender.com/ *(Hosted via Docker with zero API keys — allow ~30s on first load if Render's free container is waking from idle)*
 
 ### Docker (Recommended — exactly what the evaluator runs)
 
@@ -111,25 +112,19 @@ npm run dev      # Start both server + client dev mode
 │  ┌──────────────────┐    ┌────────────────────────────┐ │
 │  │   React + Vite   │    │    Express REST API        │ │
 │  │   (client/dist)  │    │    /api/voice/resolve      │ │
-│  │                  │    │    /api/bays                │ │
-│  │  Navbar          │    │    /api/restock-summary     │ │
-│  │  NightConsole    │◄──►│    /api/dictionary          │ │
-│  │  BayCards        │    │    /api/health              │ │
-│  │  RestockDash     │    │    /api/reset               │ │
-│  │  SlangDict       │    │                            │ │
-│  └──────────────────┘    └──────────┬─────────────────┘ │
+│  │                  │    │    /api/intake/ocr-plate   │ │
+│  │  Full ERP View   │◄──►│    /api/intake/parse       │ │
+│  │  Ustaad Mode (HI)│    │    /api/bays               │ │
+│  │  SmartIntakeModal│    │    /api/restock-summary    │ │
+│  │  Restock & Dict  │    │    /api/dictionary         │ │
+│  └──────────────────┘    │    /api/health & /reset    │ │
+│                          └──────────┬─────────────────┘ │
 │                                     │                   │
 │                          ┌──────────▼─────────────────┐ │
-│                          │   Slang-to-SKU Engine      │ │
-│                          │                            │ │
-│                          │  ┌─────────────────────┐   │ │
-│                          │  │ Local Deterministic │   │ │
-│                          │  │ (Always-On, <10ms)  │   │ │
-│                          │  └─────────────────────┘   │ │
-│                          │  ┌─────────────────────┐   │ │
-│                          │  │ Groq LLaMA 3.3 70B  │   │ │
-│                          │  │ (Optional Cloud)    │   │ │
-│                          │  └─────────────────────┘   │ │
+│                          │  Local NLP & Plate Engine  │ │
+│                          │  slangEngine + intakeParser│ │
+│                          │  (Always-On 0-Key, <15ms)  │ │
+│                          │  + Optional Groq LLaMA 3.3 │ │
 │                          └──────────┬─────────────────┘ │
 │                                     │                   │
 │                          ┌──────────▼─────────────────┐ │
@@ -148,6 +143,7 @@ npm run dev      # Start both server + client dev mode
 VOXI/
 ├── Dockerfile                  # Multi-stage node:20-alpine build
 ├── docker-compose.yml          # Single service, port 3000
+├── render.yaml                 # Render.com free-tier Docker Blueprint
 ├── .dockerignore               # Excludes host node_modules, dist, db.json
 ├── package.json                # Root convenience scripts
 ├── .env.example                # Placeholder env vars (not required)
@@ -155,7 +151,8 @@ VOXI/
 ├── README.md                   # You are here
 │
 ├── client/                     # React + Vite Frontend
-│   ├── index.html              # Google Fonts + entry point
+│   ├── index.html              # Google Fonts + favicon + entry point
+│   ├── public/favicon.svg      # VOXI waveform brand mark
 │   ├── vite.config.js          # API proxy config for dev
 │   ├── package.json
 │   └── src/
@@ -257,9 +254,10 @@ The deterministic local engine resolves Hinglish mechanic slang with **zero API 
 1. **Devanagari Transliteration** — `कटोरी` → `katori`, `चिमटा` → `chimta`, `लेबर` → `labour`
 2. **Longest-Phrase-First Matching** — `"aage ka brake liner"` matches before `"brake"` alone
 3. **Quantity Extraction** — `"2 brake liner"` → qty 2; supports Hindi numerals (`ek`, `do`, `teen`)
-4. **Labour Parsing** — Regex catches `labour 250`, `lebor 300`, `majduri 400`, `लेबर 500`
-5. **Intent Detection** — Distinguishes ADD_ITEMS / CREATE_BAY / CHECK_TOTAL / MARK_READY
-6. **Bay Routing** — Matches by registration digits (`3402`), vehicle model (`activa`), or bay number
+4. **Natural Labour Parsing** — Extracts `labour 250`, `"labour cost lagega 300"`, `"300 rupaye labour"`, `majduri 400`, `लेबर 500`
+5. **Intent Detection** — Distinguishes `ADD_ITEMS` / `CREATE_BAY` / `OPEN_BILL` / `REMOVE_ITEM` / `CHECK_TOTAL` / `MARK_READY`
+6. **Smart Gate Intake (`intakeParser.js`)** — Position-aware Indian RTO/BH plate normalization (`0↔O`, `1↔I/L`, `5↔S`), 30+ 2W/4W vehicle catalog, symptom-to-SKU inference, and Hinglish customer name/phone extraction
+7. **Bay Routing** — Matches by registration digits (`3402`), vehicle model (`activa`), or bay number
 
 **Optional Groq Cloud Mode:** Set `GROQ_API_KEY` for LLaMA 3.3 70B inference with automatic fallback to local engine on failure.
 
@@ -294,7 +292,7 @@ VOXI aggregates daily part consumption across all serviced bays and generates an
 | `--mint` | `#34d399` | Ready/paid status, B2B margins |
 | `--pink` | `#ffbcf2` | Inspecting status, Hindi readback |
 | `--coral` | `#ff6c4c` | Live mic recording indicator |
-| `--blue` | `#0041ca` | CTA buttons (New Bike Bay) |
+| `--blue` | `#0041ca` | Primary CTA buttons (Scan Plate + Voice Intake) |
 | `--ink` | `#1a1a1a` | Primary text, active card borders |
 
 **Typography:** Plus Jakarta Sans (body) · DM Sans (secondary) · DM Serif Display (italic editorial emphasis only)
@@ -336,13 +334,13 @@ VOXI aggregates daily part consumption across all serviced bays and generates an
 
 ## 🧪 Testing the Pipeline
 
-### Quick Smoke Test (no mic needed)
+### Quick Smoke Test (no mic or webcam needed)
 
-1. Launch the app → click any of the **4 stress-test chips** in the Night Voice Console
-2. Watch the slang resolve in real-time with animated transformation chips
-3. See the targeted bay card update instantly with parts, labour, and grand total
-4. Click **📲 WhatsApp UPI Bill** to see the bilingual bill + UPI QR code
-5. Click **🔊 Speak Total** to hear the Hindi readback
+1. Launch the app → click **📸 Scan Plate + Voice Intake**, pick a Zero-Webcam Test Plate (`MH 12 DE 4590`), click a Hinglish intake preset, review, and confirm to open a new bay
+2. Click any of the **4 stress-test chips** in the Night Voice Console and watch slang resolve to OEM SKUs in real time
+3. Toggle **`🔧 उस्ताद मोड (सरल हिंदी)`** in the top navbar to test the zero-jargon Hindi mechanic UI (`बिल सुनें` & `वापस हटाओ`)
+4. Click **📲 WhatsApp UPI Bill** to inspect the bilingual bill, UPI QR code, `Mark Paid`, and `Print / PDF` receipt
+5. Switch to **8 PM B2B Restock** to view aggregated spare-parts depletion and the 10–10,000 garage unit economics simulator
 
 ### API Smoke Test
 
