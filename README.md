@@ -64,6 +64,8 @@ VOXI resolves:  ✅ Steering Ball Race / Cone Set (SKU-STR-101) · ₹450
 
 ## 🚀 One-Command Launch
 
+> 🌐 **Live Public Demo:** https://voxi-garage-erp.onrender.com/ *(Hosted via Docker with zero API keys)*
+
 ### Docker (Recommended — exactly what the evaluator runs)
 
 ```bash
